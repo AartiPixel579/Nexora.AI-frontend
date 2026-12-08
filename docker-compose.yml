@@ -1,0 +1,80 @@
+# =====================================================================
+# Nexora.AI frontend - local development in Docker (F01)
+#
+# Everyone runs the same Node.js (22) whatever is installed on the laptop.
+# Production does not use this file: the apps are deployed to Vercel.
+#
+#   1. Start the backend first (its repo):  docker compose up -d
+#   2. Then here:                           docker compose up -d
+#   3. Open http://localhost:3000 (dashboard) and http://localhost:3001 (widget)
+#      Port already used on your laptop? Set DASHBOARD_PORT / WIDGET_PORT in .env
+#
+#   Logs:   docker compose logs -f dashboard
+#   Stop:   docker compose down       (keeps installed packages)
+#   Reset:  docker compose down -v    (removes them; reinstalled on next start)
+#
+# After package.json changes:  docker compose run --rm install
+# =====================================================================
+name: nexora-frontend
+
+# Shared by every app: same image, your code mounted in, packages in a Docker volume
+x-node: &node
+  image: node:22-bookworm-slim
+  working_dir: /app
+  volumes:
+    - .:/app
+    # Packages stay inside Docker (Linux builds, fast), not in your Windows folder
+    - node_modules:/app/node_modules
+
+x-next-app: &next-app
+  <<: *node
+  environment:
+    # Where core-service is: its container name on the backend's Docker network
+    CORE_API_URL: ${CORE_API_URL:-http://core:8001}
+    # Notice file changes on Windows folders mounted into Docker (hot reload)
+    WATCHPACK_POLLING: "true"
+    CHOKIDAR_USEPOLLING: "true"
+    NEXT_TELEMETRY_DISABLED: "1"
+  depends_on:
+    install:
+      condition: service_completed_successfully
+  networks: [default, backend]
+  restart: unless-stopped
+
+services:
+  # One-time job: install the packages from package-lock.json, then exit
+  install:
+    <<: *node
+    command: ["npm", "ci", "--no-audit", "--no-fund"]
+    restart: "no"
+
+  dashboard:
+    <<: *next-app
+    command: ["npm", "run", "dev", "-w", "@nexora/dashboard"]
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - dashboard_next:/app/apps/dashboard/.next
+
+  widget:
+    <<: *next-app
+    command: ["npm", "run", "dev", "-w", "@nexora/widget"]
+    ports:
+      - "127.0.0.1:${WIDGET_PORT:-3001}:3001"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - widget_next:/app/apps/widget/.next
+
+volumes:
+  node_modules:
+  dashboard_next:
+  widget_next:
+
+networks:
+  # The backend's network (created by its docker compose), so "core" can be reached
+  backend:
+    name: nexora_default
+    external: true

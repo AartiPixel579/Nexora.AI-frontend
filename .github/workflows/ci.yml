@@ -1,0 +1,87 @@
+# =====================================================================
+# Nexora.AI frontend - CI (F01)
+#
+# Runs on every pull request to main and every push to main:
+#   checks      formatting, lint and type check of every workspace
+#   build       production build of both apps (dashboard, widget)
+#   ci-passed   green only if ALL jobs above are green.
+#               This is the one check branch protection requires (same as backend).
+# =====================================================================
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A newer push to the same PR cancels the older run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# CI only reads the code
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: format, lint, types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages (exactly as in package-lock.json)
+        run: npm ci --no-audit --no-fund
+
+      - name: Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Type check (TypeScript)
+        run: npm run typecheck
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Build both apps
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  ci-passed:
+    name: ci-passed
+    if: always()
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All CI jobs must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "At least one CI job did not succeed."
+              exit 1
+            fi
+          done
+          echo "All CI jobs succeeded."

@@ -1,0 +1,25 @@
+{
+  "name": "nexora-frontend",
+  "private": true,
+  "description": "Nexora.AI frontend: admin dashboard and chat widget (npm workspaces, F01)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "dev:dashboard": "npm run dev -w @nexora/dashboard",
+    "dev:widget": "npm run dev -w @nexora/widget",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "api:types": "npm run types -w @nexora/api"
+  },
+  "devDependencies": {
+    "prettier": "~3.10.2"
+  }
+}
