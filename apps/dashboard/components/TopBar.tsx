@@ -4,16 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
+import { usePermissions, type Permission } from "@/lib/roles";
 
 import { Button } from "./ui";
 
-const LINKS = [
+/** Links shown in the top bar; `needs` hides a link from roles that cannot use the page. */
+const LINKS: { href: string; label: string; needs?: Permission }[] = [
   { href: "/", label: "Home" },
+  { href: "/knowledge", label: "Knowledge", needs: "viewSources" },
+  { href: "/settings/api-keys", label: "API keys", needs: "manageApiKeys" },
   { href: "/settings/branding", label: "Branding" },
 ];
 
 export function TopBar() {
   const { user, logout } = useAuth();
+  const can = usePermissions();
   const pathname = usePathname();
   if (!user) return null;
 
@@ -22,7 +27,7 @@ export function TopBar() {
       <div className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-3">
         <span className="font-semibold text-indigo-700">{user.tenant.name}</span>
         <nav className="flex gap-4 text-sm">
-          {LINKS.map((link) => (
+          {LINKS.filter((link) => !link.needs || can(link.needs)).map((link) => (
             <Link
               key={link.href}
               href={link.href}

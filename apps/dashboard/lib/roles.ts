@@ -1,0 +1,33 @@
+"use client";
+
+/**
+ * Who may do what in the dashboard (F02/F03). The backend checks the same rules on every
+ * call; this file only decides which pages, links and buttons to show.
+ */
+import type { Role } from "./api";
+import { useAuth } from "./auth";
+
+const RULES = {
+  /** Change branding and settings (PATCH /v1/tenant/settings) */
+  editSettings: ["owner", "admin"],
+  /** API keys: list, create, rename, rotate, revoke (/v1/api-keys) */
+  manageApiKeys: ["owner", "admin"],
+  /** See knowledge sources */
+  viewSources: ["owner", "admin", "knowledge_editor", "viewer"],
+  /** Add, rename, new version, delete sources */
+  editSources: ["owner", "admin", "knowledge_editor"],
+  /** Approve or reject pending sources */
+  reviewSources: ["owner", "admin"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Permission = keyof typeof RULES;
+
+export function roleCan(role: Role | undefined, permission: Permission): boolean {
+  return role !== undefined && (RULES[permission] as readonly Role[]).includes(role);
+}
+
+/** can("manageApiKeys") for the logged-in user. */
+export function usePermissions(): (permission: Permission) => boolean {
+  const { user } = useAuth();
+  return (permission) => roleCan(user?.role, permission);
+}

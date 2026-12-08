@@ -39,3 +39,17 @@ export const SETTINGS = {
   updated_at: "2026-12-08T10:00:00Z",
   updated_by: null,
 };
+
+/** Fake-backend answers for "already logged in as <role>" (refresh cookie works, /me). */
+export function sessionAs(role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer") {
+  return {
+    "POST /api/auth/refresh": () =>
+      new Response(JSON.stringify({ access: "access-1" }), {
+        headers: { "content-type": "application/json" },
+      }),
+    "GET /api/core/v1/auth/me": () =>
+      new Response(JSON.stringify({ ...OWNER, role }), {
+        headers: { "content-type": "application/json" },
+      }),
+  };
+}

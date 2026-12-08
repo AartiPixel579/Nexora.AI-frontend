@@ -1,0 +1,214 @@
+/** Settings > API keys (F03): create, show once, copy, rotate, revoke, roles. */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { apiError, json, mockFetch } from "@/test/fetch-mock";
+import { OWNER, renderWithProviders, sessionAs } from "@/test/render";
+
+import ApiKeysPage from "./page";
+
+const LIST = "GET /api/core/v1/api-keys";
+const KEY = {
+  id: "k1",
+  type: "publishable",
+  name: "Shop widget",
+  prefix: "pk_",
+  last4: "a1b2",
+  allowed_domains: ["shop.example.com"],
+  created_at: "2026-12-08T10:00:00Z",
+  created_by: { id: OWNER.id, name: OWNER.name },
+  last_used_at: null,
+  revoked_at: null,
+  replaced_by: null,
+};
+const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
+
+describe("API keys page", () => {
+  it("creates a publishable key with its domains and shows the full key only once", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: [() => page([]), () => page([KEY])],
+      "POST /api/core/v1/api-keys": () =>
+        json({ api_key: KEY, key: "pk_FULLSECRETVALUE0000000000000000000a1b2" }, 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    await user.type(screen.getByLabelText("Name"), "Shop widget");
+    await user.type(screen.getByLabelText("Allowed website domains"), "https://Shop.Example.com/x");
+    await user.click(screen.getByRole("button", { name: "Add domain" }));
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+
+    expect(await screen.findByLabelText("Full API key")).toHaveTextContent(
+      "pk_FULLSECRETVALUE0000000000000000000a1b2",
+    );
+    expect(await backend.calls("POST /api/core/v1/api-keys")[0].json()).toEqual({
+      type: "publishable",
+      name: "Shop widget",
+      allowed_domains: ["shop.example.com"],
+    });
+
+    await user.click(screen.getByRole("button", { name: "I have saved it" }));
+    expect(screen.queryByLabelText("Full API key")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("FULLSECRETVALUE");
+    expect(await screen.findByText("pk_…a1b2")).toBeInTheDocument();
+  });
+
+  it("copies the key to the clipboard", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/api-keys": () => json({ api_key: KEY, key: "pk_COPYME" }, 201),
+    });
+    const user = userEvent.setup(); // provides a test clipboard
+    renderWithProviders(<ApiKeysPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    await user.type(screen.getByLabelText("Name"), "Shop widget");
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+    await user.click(await screen.findByRole("button", { name: "Copy" }));
+
+    expect(await navigator.clipboard.readText()).toBe("pk_COPYME");
+    expect(screen.getByRole("button", { name: "Copied ✓" })).toBeInTheDocument();
+  });
+
+  it("asks for domains only for publishable keys", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/api-keys": () =>
+        json({ api_key: { ...KEY, type: "secret", allowed_domains: [] }, key: "sk_X" }, 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    expect(screen.getByText(/the widget will not work anywhere/i)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/Secret key \(sk_\)/));
+    expect(screen.queryByLabelText("Allowed website domains")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Name"), "CRM");
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+
+    await screen.findByLabelText("Full API key");
+    expect(await backend.calls("POST /api/core/v1/api-keys")[0].json()).toEqual({
+      type: "secret",
+      name: "CRM",
+    });
+  });
+
+  it("refuses a domain that is not a host before sending anything", async () => {
+    mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    await user.type(screen.getByLabelText("Allowed website domains"), "*.acme.com");
+    await user.click(screen.getByRole("button", { name: "Add domain" }));
+
+    expect(screen.getByText(/Enter a website domain like www.acme.com/)).toBeInTheDocument();
+  });
+
+  it("rotates after confirming and shows the new key once", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([KEY]),
+      "POST /api/core/v1/api-keys/k1/rotate": () =>
+        json({ api_key: { ...KEY, id: "k2" }, key: "pk_NEWKEY" }, 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    const row = await screen.findByRole("listitem", { name: "Shop widget" });
+    await user.click(within(row).getByRole("button", { name: "Rotate" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/stops working immediately/);
+    await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
+
+    expect(await screen.findByLabelText("Full API key")).toHaveTextContent("pk_NEWKEY");
+    expect(backend.calls("POST /api/core/v1/api-keys/k1/rotate")).toHaveLength(1);
+  });
+
+  it("does nothing when the confirmation is cancelled", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([KEY]) });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    const row = await screen.findByRole("listitem", { name: "Shop widget" });
+    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(backend.keys()).not.toContain("POST /api/core/v1/api-keys/k1/revoke");
+  });
+
+  it("explains a key that was already revoked elsewhere (409) and reloads the list", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([KEY]),
+      "POST /api/core/v1/api-keys/k1/revoke": () => apiError(409, "conflict"),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    const row = await screen.findByRole("listitem", { name: "Shop widget" });
+    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+    await user.click(screen.getByRole("button", { name: "Revoke key" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already revoked or rotated/);
+    await waitFor(() => expect(backend.calls(LIST).length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("renames a key and changes its domains", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([KEY]),
+      "PATCH /api/core/v1/api-keys/k1": () => json({ ...KEY, name: "Main shop" }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    const row = await screen.findByRole("listitem", { name: "Shop widget" });
+    await user.click(within(row).getByRole("button", { name: "Edit" }));
+    await user.clear(within(row).getByLabelText("Name"));
+    await user.type(within(row).getByLabelText("Name"), "Main shop");
+    await user.click(within(row).getByRole("button", { name: "Remove shop.example.com" }));
+    await user.click(within(row).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(backend.calls("PATCH /api/core/v1/api-keys/k1")).toHaveLength(1));
+    expect(await backend.calls("PATCH /api/core/v1/api-keys/k1")[0].json()).toEqual({
+      name: "Main shop",
+      allowed_domains: [],
+    });
+  });
+
+  it("lists revoked keys only when asked", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([KEY]) });
+    const user = userEvent.setup();
+    renderWithProviders(<ApiKeysPage />);
+
+    await screen.findByRole("listitem", { name: "Shop widget" });
+    expect(new URL(backend.calls(LIST)[0].url).searchParams.get("include_revoked")).toBe("false");
+    await user.click(screen.getByLabelText("Show revoked and rotated keys"));
+
+    await waitFor(() =>
+      expect(new URL(backend.calls(LIST).at(-1)!.url).searchParams.get("include_revoked")).toBe(
+        "true",
+      ),
+    );
+  });
+
+  it.each(["knowledge_editor", "viewer", "agent"] as const)(
+    "is not available to the %s role",
+    async (role) => {
+      const backend = mockFetch(sessionAs(role));
+      renderWithProviders(<ApiKeysPage />);
+
+      expect(
+        await screen.findByText("Only an owner or admin can manage API keys."),
+      ).toBeInTheDocument();
+      expect(backend.keys()).not.toContain(LIST);
+    },
+  );
+});

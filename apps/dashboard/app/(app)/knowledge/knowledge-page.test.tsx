@@ -1,0 +1,378 @@
+/** Knowledge (F03): add, review, watch the status, new version, delete, roles. */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { REFRESH_EVERY_MS } from "@/lib/knowledge";
+import { apiError, json, mockFetch } from "@/test/fetch-mock";
+import { OWNER, renderWithProviders, sessionAs } from "@/test/render";
+
+import KnowledgePage from "./page";
+
+const LIST = "GET /api/core/v1/knowledge-sources";
+const PDF = "application/pdf";
+const UPLOAD = "http://localhost:8333/nexora-local/tenants/t1/sources/doc.pdf";
+
+function source(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "s1",
+    type: "url",
+    name: "Help centre",
+    url: "https://www.acme.com/help",
+    file_name: null,
+    content_type: null,
+    size_bytes: null,
+    status: "pending",
+    status_detail: null,
+    version: 1,
+    active_version: null,
+    chunk_count: null,
+    created_by: { id: OWNER.id, name: OWNER.name },
+    created_at: "2026-12-08T10:00:00Z",
+    approved_by: null,
+    approved_at: null,
+    rejected_reason: null,
+    last_ingested_at: null,
+    ...overrides,
+  };
+}
+const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Knowledge page", () => {
+  it("adds a website (it waits for review)", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/knowledge-sources": () => json(source(), 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add source" }));
+    await user.type(screen.getByLabelText("Website address"), "https://www.acme.com/help");
+    await user.type(screen.getByLabelText("Name"), "Help centre");
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+
+    expect(
+      await screen.findByText('"Help centre" was added and is waiting for review.'),
+    ).toBeInTheDocument();
+    expect(await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).toEqual({
+      type: "url",
+      name: "Help centre",
+      url: "https://www.acme.com/help",
+    });
+  });
+
+  it("adds a document: upload link, PUT to storage, then create with the object key", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/knowledge-sources/upload-url": () =>
+        json({ upload_url: UPLOAD, object_key: "obj-1", expires_in: 900 }),
+      [`PUT ${UPLOAD}`]: () => new Response(null, { status: 200 }),
+      "POST /api/core/v1/knowledge-sources": () =>
+        json(source({ type: "file", name: "Price list" }), 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add source" }));
+    await user.click(screen.getByRole("tab", { name: "Document" }));
+    await user.upload(
+      screen.getByLabelText("Document", { selector: "input" }),
+      new File(["%PDF"], "Price list.pdf", { type: PDF }),
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Price list"); // from the file name
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+
+    await screen.findByText('"Price list" was added and is waiting for review.');
+    expect(backend.keys().filter((key) => !key.includes("auth"))).toEqual([
+      LIST,
+      "POST /api/core/v1/knowledge-sources/upload-url",
+      "PUT /nexora-local/tenants/t1/sources/doc.pdf",
+      "POST /api/core/v1/knowledge-sources",
+      LIST,
+    ]);
+    expect(await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).toEqual({
+      type: "file",
+      name: "Price list",
+      object_key: "obj-1",
+    });
+  });
+
+  it("refuses a file that is not a PDF or DOCX before uploading", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup({ applyAccept: false });
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add source" }));
+    await user.click(screen.getByRole("tab", { name: "Document" }));
+    await user.upload(
+      screen.getByLabelText("Document", { selector: "input" }),
+      new File(["x"], "photo.png", { type: "image/png" }),
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a PDF or Word (DOCX) document.");
+    expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources/upload-url");
+  });
+
+  it("shows the backend's message when the document is too large", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/knowledge-sources/upload-url": () =>
+        apiError(400, "validation_error", { size_bytes: ["The file can be at most 25 MB."] }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add source" }));
+    await user.click(screen.getByRole("tab", { name: "Document" }));
+    await user.upload(
+      screen.getByLabelText("Document", { selector: "input" }),
+      new File(["%PDF"], "big.pdf", { type: PDF }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The file can be at most 25 MB.");
+  });
+
+  it("approves a pending source", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source()]),
+      "POST /api/core/v1/knowledge-sources/s1/approve": () => json(source({ status: "approved" })),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText(/was approved. Processing starts now./)).toBeInTheDocument();
+    expect(backend.calls("POST /api/core/v1/knowledge-sources/s1/approve")).toHaveLength(1);
+  });
+
+  it("rejects only with a reason", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source()]),
+      "POST /api/core/v1/knowledge-sources/s1/reject": () => json(source({ status: "rejected" })),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Reject" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Reject" })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Reason/), "Out of date");
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+
+    await waitFor(() =>
+      expect(backend.calls("POST /api/core/v1/knowledge-sources/s1/reject")).toHaveLength(1),
+    );
+    expect(await backend.calls("POST /api/core/v1/knowledge-sources/s1/reject")[0].json()).toEqual({
+      reason: "Out of date",
+    });
+  });
+
+  it("explains when someone else already approved it (409)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source()]),
+      "POST /api/core/v1/knowledge-sources/s1/approve": () => apiError(409, "conflict"),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText(/This source changed in the meantime/)).toBeInTheDocument();
+  });
+
+  it("refreshes by itself while a source is processing, and stops when it is ready", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: [
+        () => page([source({ status: "approved" })]),
+        () => page([source({ status: "ingesting" })]),
+        () => page([source({ status: "ready", active_version: 1, chunk_count: 12 })]),
+      ],
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(row).toHaveTextContent("Queued");
+    expect(screen.getByText("Processing… this list updates by itself.")).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
+    await waitFor(() => expect(row).toHaveTextContent("Processing"));
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
+    await waitFor(() => expect(row).toHaveTextContent("Ready"));
+    expect(row).toHaveTextContent("12 pieces");
+
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS * 3));
+    expect(backend.calls(LIST)).toHaveLength(3); // no more refreshing when nothing moves
+    expect(screen.queryByText("Processing… this list updates by itself.")).not.toBeInTheDocument();
+  });
+
+  it("shows why processing failed, and that the old version still answers", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({
+            status: "failed",
+            version: 2,
+            active_version: 1,
+            status_detail: "The website could not be reached.",
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(row).toHaveTextContent("Why it failed: The website could not be reached.");
+    expect(row).toHaveTextContent("the chatbot still answers from version 1");
+  });
+
+  it("reads a website again (new version, no file)", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ status: "ready", active_version: 1 })]),
+      "POST /api/core/v1/knowledge-sources/s1/new-version": () =>
+        json(source({ status: "pending", version: 2, active_version: 1 })),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Read website again" }));
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    await waitFor(() =>
+      expect(backend.calls("POST /api/core/v1/knowledge-sources/s1/new-version")).toHaveLength(1),
+    );
+    expect(
+      await backend.calls("POST /api/core/v1/knowledge-sources/s1/new-version")[0].json(),
+    ).toEqual({});
+  });
+
+  it("uploads a new version of a document", async () => {
+    const doc = source({
+      type: "file",
+      name: "FAQ",
+      url: null,
+      file_name: "faq.pdf",
+      status: "ready",
+    });
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([doc]),
+      "POST /api/core/v1/knowledge-sources/upload-url": () =>
+        json({ upload_url: UPLOAD, object_key: "obj-2", expires_in: 900 }),
+      [`PUT ${UPLOAD}`]: () => new Response(null, { status: 200 }),
+      "POST /api/core/v1/knowledge-sources/s1/new-version": () =>
+        json({ ...doc, status: "pending", version: 2 }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await screen.findByRole("listitem", { name: "FAQ" });
+    await user.upload(
+      screen.getByLabelText("New version of FAQ"),
+      new File(["%PDF"], "faq.pdf", { type: PDF }),
+    );
+
+    expect(await screen.findByText(/New version 2 of "FAQ" is waiting for review/)).toBeVisible();
+    expect(
+      await backend.calls("POST /api/core/v1/knowledge-sources/s1/new-version")[0].json(),
+    ).toEqual({ object_key: "obj-2" });
+  });
+
+  it("deletes after confirming", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ status: "ready" })]),
+      "DELETE /api/core/v1/knowledge-sources/s1": () => json(source({ status: "deleting" }), 202),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/cannot be undone/);
+    await user.click(screen.getByRole("button", { name: "Delete source" }));
+
+    await waitFor(() =>
+      expect(backend.calls("DELETE /api/core/v1/knowledge-sources/s1")).toHaveLength(1),
+    );
+  });
+
+  it("filters by status", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await screen.findByText("No sources here yet.");
+    await user.selectOptions(screen.getByLabelText("Status"), "pending");
+
+    await waitFor(() =>
+      expect(new URL(backend.calls(LIST).at(-1)!.url).searchParams.get("status")).toBe("pending"),
+    );
+  });
+
+  it("lets a knowledge editor add and edit, but not approve", async () => {
+    mockFetch({ ...sessionAs("knowledge_editor"), [LIST]: () => page([source()]) });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add source" })).toBeInTheDocument();
+  });
+
+  it("is read-only for a viewer", async () => {
+    mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]) });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+  });
+
+  it("is not available to the agent role", async () => {
+    const backend = mockFetch(sessionAs("agent"));
+    renderWithProviders(<KnowledgePage />);
+
+    expect(
+      await screen.findByText("Your role has no access to knowledge sources."),
+    ).toBeInTheDocument();
+    expect(backend.keys()).not.toContain(LIST);
+  });
+
+  it("shows learned answers without edit actions", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({ type: "learned_answer", name: "Opening hours", url: null, status: "ready" }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Opening hours" });
+    expect(row).toHaveTextContent("Learned answer");
+    expect(within(row).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: /new version|again/i }),
+    ).not.toBeInTheDocument();
+  });
+});

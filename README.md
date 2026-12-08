@@ -1,48 +1,104 @@
-# 0002 - Dashboard login, onboarding and branding (F02)
+# Nexora.AI — Frontend
 
-Status: accepted
-Date: 2026-12-08
+Frontend for the Nexora.AI multi-tenant AI chatbot platform:
 
-## Context
+- **Dashboard** (`apps/dashboard`, port 3000): for client companies — login, onboarding, branding,
+  API keys, knowledge sources, reviews, forms, analytics
+- **Widget** (`apps/widget`, port 3001): the chat widget and its test page
 
-The backend (B10) returns an access token (JWT, 15 minutes) and a refresh token (7 days)
-in the JSON body. Whatever page code can read, a malicious script (XSS) could steal; the
-refresh token is the valuable one, because it gives new access tokens for a week.
+Stack: Next.js 16 + React 19 + TypeScript + Tailwind CSS 4, Node.js 22.
+Backend API: https://github.com/AartiPixel579/Nexora.AI-backend
+Decisions and reasons: [`docs/decisions/`](docs/decisions/).
 
-## Decision
+## Run it locally (Docker)
 
-1. **Refresh token in an httpOnly cookie, set by our own Next.js server.** Small server
-   routes `/api/auth/register`, `/login`, `/refresh` and `/logout` call core-service, put the
-   refresh token into the cookie `nexora_refresh` and give the browser only the rest.
-   Cookie: `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` (sent nowhere else), 7 days,
-   `Secure` when the request came over https.
-2. **Access token in memory only** (not localStorage). After a reload the app asks
-   `/api/auth/refresh`. Backend calls go through `authFetch`: on `401` it refreshes once
-   and repeats the call. Parallel refreshes share one request, because the backend replaces
-   the refresh token on every use.
-3. **CSRF:** the `/api/auth/*` routes accept a POST only when its `Origin` is this app's own
-   address; `SameSite=Strict` is the second layer.
-4. **Logout** revokes the refresh token at the backend (renewing the access token first
-   if it has expired) and always deletes the cookie, even if the backend is not reachable.
-5. **Server-side calls to core-service** pass URL, method, headers and body separately:
-   Next.js's server `fetch` loses the body of a `Request` object.
-6. **Onboarding** right after sign-up: 1. branding (name, logo, colours, chatbot name,
-   welcome message, tagline) with a live preview of the widget, 2. languages. Everything can
-   be changed later under Settings > Branding; "Skip for now" is allowed.
-7. **Saving settings** sends `expected_version`; a `409` shows "someone else changed these
-   settings" with a reload button. Only owners and admins can edit; other roles see the
-   page read-only (the backend enforces this as well).
-8. **Logo upload** uses B12's pattern: ask for a pre-signed link (type and size are signed),
-   `PUT` the file straight to file storage, then save `logo_object_key`.
-9. **No forms library** (plain React state; the backend validates and its field errors are
-   shown at each field). **Tests:** Vitest + Testing Library with jsdom, fetch replaced by a
-   small fake backend (`test/fetch-mock.ts`), no extra mocking library.
+Everyone uses the same Node.js version (22) through Docker, whatever is installed on the
+laptop. Production does not use Docker: the apps are deployed to Vercel.
 
-## Consequences
+1. Start the **backend** first (in its repo): `docker compose up -d`
+2. The backend must accept calls from the frontend container: its `.env` needs
+   `DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,core`
+3. Here:
 
-- The browser uploads the logo directly to file storage, so in production the storage
-  bucket must allow `PUT` from the dashboard's domain (CORS). Local SeaweedFS already allows it.
-- Feature switches (voice, forms, hand-off, learning) and crawl limits are not in F02;
-  they come with the screens of those features.
-- If the dashboard and the backend ever share one domain, the backend could set the cookie
-  itself; until then our server routes do it.
+   ```powershell
+   docker compose up -d
+   ```
+
+   The first start installs the packages (a few minutes).
+
+4. Open http://localhost:3000 (dashboard) and http://localhost:3001 (widget).
+   Both show **"Backend: connected"** when they can reach core-service.
+
+   Port 3000 or 3001 already used on your laptop? Copy `.env.example` to `.env` and set
+   `DASHBOARD_PORT` / `WIDGET_PORT` (example: `DASHBOARD_PORT=3002`), then `docker compose up -d`.
+
+| What                                                         | Command                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Logs                                                         | `docker compose logs -f dashboard`                                              |
+| Stop                                                         | `docker compose down`                                                           |
+| After changing `package.json`                                | `docker compose run --rm install`                                               |
+| Lint / types / format in Docker                              | `docker compose run --rm install npm run lint` (or `typecheck`, `format:check`) |
+| Tests in Docker                                              | `docker compose run --rm install npm test`                                      |
+| "Module not found" after adding a file (but the build works) | `docker compose restart dashboard`                                              |
+
+Without Docker (Node.js 22 installed): `npm ci`, copy `.env.example` to `.env` and set
+`CORE_API_URL=http://localhost:8001`, then `npm run dev:dashboard` / `npm run dev:widget`.
+
+## Folders
+
+```
+apps/dashboard    admin dashboard (Next.js)
+apps/widget       chat widget + test page (Next.js)
+packages/api      typed client for the backend, generated from its OpenAPI contract
+```
+
+## Calling the backend
+
+The browser calls `/api/core/...` on the app itself; Next.js forwards it to core-service
+(`CORE_API_URL`). So the browser never talks to the backend directly (no CORS needed).
+
+```ts
+import { createCoreClient } from "@nexora/api";
+
+const core = createCoreClient();
+const { data, error } = await core.GET("/v1/tenant/settings");
+```
+
+The request and response types come from the backend's contract
+(`docs/openapi/core.yaml` in the backend repo). After the contract changes:
+
+```powershell
+npm run api:types
+```
+
+## Login (dashboard)
+
+- Sign up at `/signup` (creates the company and its owner), then onboarding at `/onboarding`.
+- The backend's **refresh token** is kept in an **httpOnly cookie** set by our own server
+  routes `/api/auth/*` (register, login, refresh, logout); page code never sees it.
+  The **access token** (15 minutes) is kept only in memory and renewed through
+  `/api/auth/refresh` (after a reload, or when a call answers 401).
+- Logged-in backend calls use `api` from `apps/dashboard/lib/api.ts` (adds the token).
+- Details and reasons: [`docs/decisions/0002-dashboard-login.md`](docs/decisions/0002-dashboard-login.md).
+
+## API keys and knowledge (dashboard)
+
+- **Settings > API keys** (owners, admins): publishable keys (`pk_`, for the widget, only on
+  the allowed domains) and secret keys (`sk_`, for servers). The full key is shown **once**
+  after create or rotate; rotate and revoke stop the old key immediately.
+- **Knowledge**: add websites and PDF/DOCX documents (uploaded straight to file storage),
+  approve or reject them (owners, admins), new versions, delete. While a source is being
+  processed the list refreshes itself every 5 seconds.
+- Who sees what: `apps/dashboard/lib/roles.ts` (the backend checks the same rules).
+- Details: [`docs/decisions/0003-dashboard-keys-and-sources.md`](docs/decisions/0003-dashboard-keys-and-sources.md).
+
+## How we work
+
+- `main` is protected: every change goes through a pull request with 1 approval and a green `ci-passed`.
+- Branch names: `feat/<TaskID>-short-name` (example: `feat/F02-login-onboarding`)
+- Commit messages: `feat:`, `fix:`, `chore:`, `test:`, `docs:`
+- One GitHub issue per task. Never commit secrets or `.env` files.
+
+## Project board
+
+All tasks are tracked as GitHub issues on the **Nexora.AI** board in the repo's **Projects** tab.

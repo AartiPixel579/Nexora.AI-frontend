@@ -15,6 +15,12 @@ export type Me = CoreSchemas["Me"];
 export type Role = CoreSchemas["Role"];
 export type TenantSettings = CoreSchemas["TenantSettings"];
 export type UpdateTenantSettings = CoreSchemas["UpdateTenantSettingsRequest"];
+export type ApiKey = CoreSchemas["ApiKey"];
+export type ApiKeyType = CoreSchemas["ApiKeyType"];
+export type ApiKeyWithSecret = CoreSchemas["ApiKeyWithSecret"];
+export type KnowledgeSource = CoreSchemas["KnowledgeSource"];
+export type KnowledgeSourceStatus = CoreSchemas["KnowledgeSourceStatus"];
+export type KnowledgeSourceType = CoreSchemas["KnowledgeSourceType"];
 
-/** Only these roles may change settings (backend: PATCH /v1/tenant/settings). */
-export const SETTINGS_EDITORS: readonly Role[] = ["owner", "admin"];
+/** Items per page in the dashboard's lists (the backend allows up to 100). */
+export const PAGE_SIZE = 20;
