@@ -6,8 +6,11 @@ import Link from "next/link";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ChatPreview } from "@/components/branding/ChatPreview";
 import { Card, FormMessage, Spinner } from "@/components/ui";
+import { useApiKeys } from "@/lib/api-keys";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
+import { useSourceCount } from "@/lib/knowledge";
+import { usePermissions } from "@/lib/roles";
 import { useTenantSettings } from "@/lib/settings";
 import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 
@@ -54,9 +57,57 @@ export default function HomePage() {
           </Card>
         </>
       ) : null}
+      <div className="grid gap-6 sm:grid-cols-2">
+        <SourcesCard />
+        <ApiKeysCard />
+      </div>
       <div className="text-sm">
         <BackendStatus />
       </div>
     </>
+  );
+}
+
+/** "3 ready, 1 waiting for review" with a link (F03). */
+function SourcesCard() {
+  const can = usePermissions();
+  const allowed = can("viewSources");
+  const ready = useSourceCount("ready", allowed);
+  const pending = useSourceCount("pending", allowed);
+  if (!allowed) return null;
+  return (
+    <Card title="Knowledge">
+      <p className="text-sm text-slate-700">
+        {ready.data ?? "…"} ready · {pending.data ?? "…"} waiting for review
+      </p>
+      <Link href="/knowledge" className="text-sm font-medium text-indigo-700 hover:underline">
+        {pending.data && can("reviewSources") ? "Review sources" : "Manage sources"}
+      </Link>
+    </Card>
+  );
+}
+
+/** "2 active keys" with a link (F03); owners and admins only. */
+function ApiKeysCard() {
+  const can = usePermissions();
+  if (!can("manageApiKeys")) return null;
+  return <ApiKeysSummary />;
+}
+
+function ApiKeysSummary() {
+  const keys = useApiKeys({ page: 1, includeRevoked: false });
+  const total = keys.data?.total;
+  return (
+    <Card title="API keys">
+      <p className="text-sm text-slate-700">
+        {total === undefined ? "…" : `${total} active ${total === 1 ? "key" : "keys"}`}
+      </p>
+      <Link
+        href="/settings/api-keys"
+        className="text-sm font-medium text-indigo-700 hover:underline"
+      >
+        {total === 0 ? "Create your first key" : "Manage keys"}
+      </Link>
+    </Card>
   );
 }

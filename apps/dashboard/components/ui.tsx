@@ -1,17 +1,23 @@
 /** Small building blocks shared by the dashboard's forms (F02). */
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type ComponentProps, type InputHTMLAttributes, type ReactNode } from "react";
 
+const BUTTON_LOOKS = {
+  primary: "bg-indigo-600 text-white hover:bg-indigo-700",
+  secondary: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100",
+  danger: "bg-red-600 text-white hover:bg-red-700",
+} as const;
+
+/** A button; type "button" unless you say type="submit" (so it never submits by accident). */
 export function Button({
   variant = "primary",
   className = "",
+  type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" }) {
-  const look =
-    variant === "primary"
-      ? "bg-indigo-600 text-white hover:bg-indigo-700"
-      : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
+}: ComponentProps<"button"> & { variant?: keyof typeof BUTTON_LOOKS }) {
+  const look = BUTTON_LOOKS[variant];
   return (
     <button
+      type={type}
       className={`rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${look} ${className}`}
       {...props}
     />

@@ -6,6 +6,7 @@
  */
 import { api } from "./api";
 import { ApiError, unwrap } from "./errors";
+import { putToStorage } from "./upload";
 
 export const LOGO_TYPES = ["image/png", "image/jpeg", "image/svg+xml"] as const;
 export type LogoType = (typeof LOGO_TYPES)[number];
@@ -32,15 +33,6 @@ export async function uploadLogo(file: File): Promise<string> {
     }),
   );
 
-  // Plain fetch, without our login token: the link itself is the permission.
-  // The link was signed for exactly this type and size.
-  const upload = await fetch(link.upload_url, {
-    method: "PUT",
-    headers: { "Content-Type": file.type },
-    body: file,
-  });
-  if (!upload.ok) {
-    throw new ApiError(upload.status, "upload_failed", "The logo upload failed. Please try again.");
-  }
+  await putToStorage(link.upload_url, file);
   return link.object_key;
 }

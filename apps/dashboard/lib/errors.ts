@@ -70,11 +70,17 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   throw toApiError(result.response.status, result.error);
 }
 
-/** The message to show for an error that is not about one field. */
-export function errorMessage(error: unknown): string {
+/**
+ * The message to show for an error that is not about one field.
+ * `conflict` replaces the default text for 409 (each page knows what clashed).
+ */
+export function errorMessage(error: unknown, { conflict }: { conflict?: string } = {}): string {
   if (error instanceof ApiError) {
     if (error.code === "conflict") {
-      return "Someone else changed these settings in the meantime. Reload to see their version.";
+      return (
+        conflict ??
+        "Someone else changed these settings in the meantime. Reload to see their version."
+      );
     }
     if (error.code === "permission_denied") return "Your role is not allowed to do this.";
     if (error.status >= 500) return "The server is not reachable right now. Try again soon.";
