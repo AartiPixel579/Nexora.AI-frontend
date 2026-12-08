@@ -20,8 +20,15 @@ export type CoreSchemas = components["schemas"];
 /** Where the apps' Next.js server forwards backend calls (see next.config.ts). */
 export const CORE_PROXY_PREFIX = "/api/core";
 
-export function createCoreClient(baseUrl: string = CORE_PROXY_PREFIX) {
-  return createClient<paths>({ baseUrl });
+/**
+ * @param baseUrl  "/api/core" in the browser; core-service's address on the server
+ * @param fetch    optional: a fetch that adds things (e.g. the login token, F02)
+ */
+export function createCoreClient(
+  baseUrl: string = CORE_PROXY_PREFIX,
+  fetch?: (request: Request) => Promise<Response>,
+) {
+  return createClient<paths>({ baseUrl, fetch });
 }
 
 export type CoreClient = ReturnType<typeof createCoreClient>;

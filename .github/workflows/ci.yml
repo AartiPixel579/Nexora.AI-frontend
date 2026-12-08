@@ -1,8 +1,9 @@
 # =====================================================================
-# Nexora.AI frontend - CI (F01)
+# Nexora.AI frontend - CI (F01, tests added in F02)
 #
 # Runs on every pull request to main and every push to main:
 #   checks      formatting, lint and type check of every workspace
+#   test        unit and component tests (Vitest)
 #   build       production build of both apps (dashboard, widget)
 #   ci-passed   green only if ALL jobs above are green.
 #               This is the one check branch protection requires (same as backend).
@@ -48,6 +49,23 @@ jobs:
       - name: Type check (TypeScript)
         run: npm run typecheck
 
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Unit and component tests (Vitest)
+        run: npm test
+
   build:
     name: build
     runs-on: ubuntu-latest
@@ -70,7 +88,7 @@ jobs:
   ci-passed:
     name: ci-passed
     if: always()
-    needs: [checks, build]
+    needs: [checks, test, build]
     runs-on: ubuntu-latest
     steps:
       - name: All CI jobs must have succeeded

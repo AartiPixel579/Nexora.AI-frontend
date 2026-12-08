@@ -1,0 +1,41 @@
+/** Render a component with the app's providers (React Query + login session). */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactElement } from "react";
+
+import { AuthProvider } from "@/lib/auth";
+
+export function renderWithProviders(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>{ui}</AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+export const OWNER = {
+  id: "11111111-1111-1111-1111-111111111111",
+  email: "asha@acme.test",
+  name: "Asha",
+  role: "owner" as const,
+  tenant: { id: "22222222-2222-2222-2222-222222222222", name: "Acme" },
+};
+
+export const SETTINGS = {
+  version: 1,
+  display_name: "Acme",
+  logo_url: null,
+  colors: { primary: "#4F46E5", secondary: "#6366F1", background: "#FFFFFF", text: "#111827" },
+  chatbot_name: "Assistant",
+  welcome_message: "Hi! How can we help?",
+  tagline: null,
+  languages: ["en"],
+  default_language: "en",
+  enabled_features: { voice: false, forms: false, human_handoff: false, learning: false },
+  crawl: { max_pages: 200, max_depth: 10 },
+  updated_at: "2026-12-08T10:00:00Z",
+  updated_by: null,
+};
