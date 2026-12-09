@@ -41,8 +41,14 @@ laptop. Production does not use Docker: the apps are deployed to Vercel.
 | Tests in Docker                                              | `docker compose run --rm install npm test`                                      |
 | "Module not found" after adding a file (but the build works) | `docker compose restart dashboard`                                              |
 
-Without Docker (Node.js 22 installed): `npm ci`, copy `.env.example` to `.env` and set
-`CORE_API_URL=http://localhost:8001`, then `npm run dev:dashboard` / `npm run dev:widget`.
+Without Docker (Node.js 22.19 or newer 22.x installed): `npm ci`, copy `.env.example` to
+`.env` and set `CORE_API_URL=http://localhost:8001`, then `npm run dev:dashboard` /
+`npm run dev:widget`.
+
+The commands on your laptop (lint, typecheck, test, build) also need **Node.js 22.19+**
+(the test browser's `undici` needs it). `.npmrc` sets `engine-strict`, so `npm ci` stops
+with `EBADENGINE` on an older Node. Fix: `nvm install 22` then `nvm use 22` (nvm-windows),
+or install the latest v22 from nodejs.org, then run `npm ci` again.
 
 ## Folders
 
