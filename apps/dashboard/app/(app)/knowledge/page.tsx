@@ -1,6 +1,7 @@
 "use client";
 
 /** Knowledge (F03): add websites and documents, review them and watch them get ready. */
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import { AddSourceForm } from "@/components/knowledge/AddSourceForm";
@@ -18,10 +19,18 @@ export default function KnowledgePage() {
   if (!can("viewSources")) {
     return <FormMessage kind="error">Your role has no access to knowledge sources.</FormMessage>;
   }
-  return <Knowledge canEdit={can("editSources")} canReview={can("reviewSources")} />;
+  return (
+    <Knowledge
+      canEdit={can("editSources")}
+      canReview={can("reviewSources")}
+      canReviewCandidates={can("reviewCandidates")}
+    />
+  );
 }
 
-function Knowledge({ canEdit, canReview }: { canEdit: boolean; canReview: boolean }) {
+type KnowledgeProps = { canEdit: boolean; canReview: boolean; canReviewCandidates: boolean };
+
+function Knowledge({ canEdit, canReview, canReviewCandidates }: KnowledgeProps) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<KnowledgeSourceStatus | "">("");
   const [type, setType] = useState<KnowledgeSourceType | "">("");
@@ -41,6 +50,14 @@ function Knowledge({ canEdit, canReview }: { canEdit: boolean; canReview: boolea
             Websites and documents your chatbot answers from. New sources and new versions wait for
             an owner or admin to approve them.
           </p>
+          {canReviewCandidates ? (
+            <Link
+              href="/knowledge/candidates"
+              className="text-sm font-medium text-indigo-700 hover:underline"
+            >
+              Review answers offered by agents
+            </Link>
+          ) : null}
         </div>
         {canEdit && !adding ? (
           <Button className="shrink-0" onClick={() => setAdding(true)}>

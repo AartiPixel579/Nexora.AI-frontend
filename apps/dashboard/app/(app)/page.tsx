@@ -8,6 +8,7 @@ import { ChatPreview } from "@/components/branding/ChatPreview";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { useApiKeys } from "@/lib/api-keys";
 import { useAuth } from "@/lib/auth";
+import { useCandidateCount } from "@/lib/candidates";
 import { errorMessage } from "@/lib/errors";
 import { useSourceCount } from "@/lib/knowledge";
 import { usePermissions } from "@/lib/roles";
@@ -59,6 +60,7 @@ export default function HomePage() {
       ) : null}
       <div className="grid gap-6 sm:grid-cols-2">
         <SourcesCard />
+        <LearnedAnswersCard />
         <ApiKeysCard />
       </div>
       <div className="text-sm">
@@ -82,6 +84,28 @@ function SourcesCard() {
       </p>
       <Link href="/knowledge" className="text-sm font-medium text-indigo-700 hover:underline">
         {pending.data && can("reviewSources") ? "Review sources" : "Manage sources"}
+      </Link>
+    </Card>
+  );
+}
+
+/** "2 answers waiting for review" with a link (F07); reviewers only. */
+function LearnedAnswersCard() {
+  const can = usePermissions();
+  const allowed = can("reviewCandidates");
+  const pending = useCandidateCount("pending", allowed);
+  if (!allowed) return null;
+  return (
+    <Card title="Learned answers">
+      <p className="text-sm text-slate-700">
+        {pending.data ?? "…"} {pending.data === 1 ? "answer" : "answers"} from agents waiting for
+        review
+      </p>
+      <Link
+        href="/knowledge/candidates"
+        className="text-sm font-medium text-indigo-700 hover:underline"
+      >
+        Review learned answers
       </Link>
     </Card>
   );
