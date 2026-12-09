@@ -92,6 +92,17 @@ npm run api:types
 - Who sees what: `apps/dashboard/lib/roles.ts` (the backend checks the same rules).
 - Details: [`docs/decisions/0003-dashboard-keys-and-sources.md`](docs/decisions/0003-dashboard-keys-and-sources.md).
 
+## Learned answers (dashboard)
+
+- **Knowledge > Learned answers** (`/knowledge/candidates`; owners, admins, knowledge
+  editors): answers that agents offered when they resolved a ticket (backend B25).
+- Edit the question or answer, then **approve** (it becomes a learned answer in Knowledge)
+  or **reject**. A note is optional.
+- Approve stays disabled while the answer has no question or contains personal data
+  (shown as `<PHONE_NUMBER_1>` and a red warning); the backend checks the same.
+- A learned answer becomes searchable once the ingestion worker has processed it (B16).
+- Details: [`docs/decisions/0004-learned-answers-review.md`](docs/decisions/0004-learned-answers-review.md).
+
 ## How we work
 
 - `main` is protected: every change goes through a pull request with 1 approval and a green `ci-passed`.

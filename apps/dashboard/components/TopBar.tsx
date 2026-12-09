@@ -12,6 +12,7 @@ import { Button } from "./ui";
 const LINKS: { href: string; label: string; needs?: Permission }[] = [
   { href: "/", label: "Home" },
   { href: "/knowledge", label: "Knowledge", needs: "viewSources" },
+  { href: "/knowledge/candidates", label: "Learned answers", needs: "reviewCandidates" },
   { href: "/settings/api-keys", label: "API keys", needs: "manageApiKeys" },
   { href: "/settings/branding", label: "Branding" },
 ];
