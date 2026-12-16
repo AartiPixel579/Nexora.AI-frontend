@@ -20,6 +20,8 @@ const RULES = {
   reviewSources: ["owner", "admin"],
   /** Review answers that agents offered as knowledge (/v1/knowledge-candidates, F07) */
   reviewCandidates: ["owner", "admin", "knowledge_editor"],
+  /** Analytics and plan usage (/v1/analytics/*, /v1/usage, F11) */
+  viewAnalytics: ["owner", "admin", "viewer"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof RULES;
