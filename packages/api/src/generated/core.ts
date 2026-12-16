@@ -537,7 +537,10 @@ export interface paths {
          *     Files need a new `object_key`; URLs need an empty body (crawl again).
          *     The source goes back to `pending` with `version + 1` and must be approved again.
          *     The previous version's chunks stay searchable until the new version is `ready`.
-         *     Only allowed when the status is `ready`, `failed` or `rejected` (`409 conflict` otherwise).
+         *     Only allowed when the status is `partially_ready`, `ready`, `failed` or `rejected`
+         *     (`409 conflict` otherwise). From `partially_ready` (decision 0015): the worker stops the
+         *     old version's remaining pages, and the active version does not change until the new
+         *     version is `ready`. The page counters start again (`null`) for the new version.
          */
         post: operations["knowledge_sources_new_version"];
         delete?: never;
@@ -641,6 +644,22 @@ export interface paths {
          * The ingestion worker reports progress
          * @description Caller: ingestion-worker (B14/B15/B16). `version` must be the source's current version;
          *     an update about an older version gives `409 conflict` and is ignored by the worker.
+         *
+         *     Fast-first ingestion (decision 0015). Updates can arrive late and in any order, so:
+         *     - **Same status again** is accepted; the counters are updated (e.g. `partially_ready`
+         *       with a higher `pages_ready`).
+         *     - **Backwards updates are ignored** and give `200` with the source unchanged:
+         *       `ingesting` after `partially_ready`, `failed` after `partially_ready`, and anything
+         *       except `ready` after `ready`.
+         *     - **Counters only grow:** core keeps the highest `pages_total`, `pages_ready`,
+         *       `pages_failed` and `chunk_count` it has seen for the version.
+         *     - `pages_ready + pages_failed` must not be greater than `pages_total`
+         *       (`400 validation_error`), checked against the stored values after taking the highest.
+         *     - `partially_ready` needs `pages_total` and `pages_ready` (at least 1): it is sent only
+         *       once a page is searchable (`400 validation_error` otherwise).
+         *     - `active_version`: a first upload (no active version yet) becomes active at its first
+         *       `partially_ready`; a new version of a source that already has an active version
+         *       becomes active only at `ready`.
          */
         patch: operations["internal_knowledge_sources_status"];
         trace?: never;
@@ -1364,12 +1383,15 @@ export interface components {
         /** @enum {string} */
         KnowledgeSourceType: "url" | "file" | "learned_answer";
         /**
-         * @description pending -> approved (job queued) -> ingesting -> ready | failed;
+         * @description pending -> approved (job queued) -> ingesting -> partially_ready -> ready | failed;
          *     pending -> rejected; any -> deleting (then removed).
-         *     new-version: ready | failed | rejected -> pending (version + 1).
+         *     new-version: partially_ready | ready | failed | rejected -> pending (version + 1).
+         *     partially_ready (decision 0015): at least one page is searchable while the rest is still
+         *     being read; it always ends with ready (failed is only possible before partially_ready).
+         *     ready can still have unreadable pages (pages_failed, named in status_detail).
          * @enum {string}
          */
-        KnowledgeSourceStatus: "pending" | "approved" | "ingesting" | "ready" | "failed" | "rejected" | "deleting";
+        KnowledgeSourceStatus: "pending" | "approved" | "ingesting" | "partially_ready" | "ready" | "failed" | "rejected" | "deleting";
         KnowledgeSource: {
             /** Format: uuid */
             id: string;
@@ -1381,17 +1403,35 @@ export interface components {
             content_type: string | null;
             size_bytes: number | null;
             status: components["schemas"]["KnowledgeSourceStatus"];
-            /** @description E.g. the reason ingestion failed. */
+            /**
+             * @description E.g. the reason ingestion failed, or the pages that could not be read (decision
+             *     0015).
+             */
             status_detail: string | null;
             /** @description The newest version (the one being reviewed or ingested). */
             version: number;
             /**
              * @description The version whose chunks the chatbot answers from right now. null until the first
-             *     version is ready. While a new version is pending or ingesting, the previous one stays
-             *     active; it changes when the new version becomes ready.
+             *     version has a searchable page. A first upload becomes active at its first
+             *     `partially_ready` (pages appear one by one). While a new version of an active source
+             *     is pending, ingesting or partially_ready, the previous one stays active; it changes
+             *     when the new version becomes ready (decision 0015).
              */
             active_version: number | null;
+            /** @description Chunks of the current version; grows while partially_ready, final at ready. */
             chunk_count: number | null;
+            /**
+             * @description Pages of the current version (decision 0015). For websites, the crawled pages. null
+             *     for DOCX files and learned answers (no pages), and until the worker reports it.
+             */
+            pages_total: number | null;
+            /** @description Searchable pages. Only grows. null as for pages_total. */
+            pages_ready: number | null;
+            /**
+             * @description Pages with no usable text. Only grows; pages_ready + pages_failed <= pages_total.
+             *     null as for pages_total.
+             */
+            pages_failed: number | null;
             /** @description null when created with an API key or by the system (learned answers). */
             created_by: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
@@ -1439,6 +1479,7 @@ export interface components {
             file_name: string;
             /** @enum {string} */
             content_type: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            /** @description At most 25 MB. The worker also reads at most 500 pages per document. */
             size_bytes: number;
         };
         NewVersionRequest: {
@@ -1469,10 +1510,20 @@ export interface components {
             /** @description The version this update is about; must be the current version. */
             version: number;
             /** @enum {string} */
-            status: "ingesting" | "ready" | "failed";
+            status: "ingesting" | "partially_ready" | "ready" | "failed";
+            /** @description E.g. the failure reason, or the pages that could not be read. */
             status_detail?: string | null;
-            /** @description Set with status ready. */
+            /** @description Set with partially_ready (so far) and ready (final). */
             chunk_count?: number | null;
+            /**
+             * @description Required with partially_ready. Optional with ready (null for DOCX files and learned
+             *     answers, which have no pages).
+             */
+            pages_total?: number | null;
+            /** @description Searchable pages. Required with partially_ready, at least 1. */
+            pages_ready?: number | null;
+            /** @description Pages with no usable text. */
+            pages_failed?: number | null;
         };
         /**
          * @description open (no agent) -> assigned -> resolved; reopen: resolved -> assigned (or open if no assignee).

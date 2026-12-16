@@ -3,9 +3,12 @@
 /**
  * Knowledge sources (F03, backend B13): websites and documents the chatbot answers from.
  *
- * Lifecycle: pending -> (approve) approved -> ingesting -> ready | failed;
+ * Lifecycle: pending -> (approve) approved -> ingesting -> partially_ready -> ready | failed;
  *            pending -> (reject) rejected; any -> deleting -> removed.
- * New version: ready | failed | rejected -> pending (version + 1).
+ * New version: partially_ready | ready | failed | rejected -> pending (version + 1).
+ *
+ * Fast-first (decision 0015): partially_ready means some pages are searchable already while
+ * the rest is still being read (pages_ready of pages_total). It always ends with ready.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -25,6 +28,7 @@ export const SOURCES_KEY = ["knowledge-sources"] as const;
 export const MOVING_STATUSES: readonly KnowledgeSourceStatus[] = [
   "approved",
   "ingesting",
+  "partially_ready",
   "deleting",
 ];
 export const REFRESH_EVERY_MS = 5000;
@@ -39,10 +43,38 @@ export function isMoving(source: KnowledgeSource): boolean {
   return MOVING_STATUSES.includes(source.status);
 }
 
+/** Statuses that allow a new version (the backend gives 409 for the others). */
+const NEW_VERSION_STATUSES: readonly KnowledgeSourceStatus[] = [
+  "partially_ready",
+  "ready",
+  "failed",
+  "rejected",
+];
+
 export function canHaveNewVersion(source: KnowledgeSource): boolean {
-  return (
-    source.type !== "learned_answer" && ["ready", "failed", "rejected"].includes(source.status)
-  );
+  return source.type !== "learned_answer" && NEW_VERSION_STATUSES.includes(source.status);
+}
+
+/**
+ * Page progress for the list, or null when there is nothing to show
+ * (DOCX files and learned answers have no pages; counters are null until the worker reports).
+ */
+export function pageProgress(source: KnowledgeSource): {
+  ready: number;
+  total: number;
+  failed: number;
+} | null {
+  if (source.pages_total === null || source.pages_total === 0) return null;
+  return {
+    ready: source.pages_ready ?? 0,
+    total: source.pages_total,
+    failed: source.pages_failed ?? 0,
+  };
+}
+
+/** "1 page" / "12 pages". */
+export function pagesText(count: number): string {
+  return `${count} ${count === 1 ? "page" : "pages"}`;
 }
 
 export type SourceFilters = {
