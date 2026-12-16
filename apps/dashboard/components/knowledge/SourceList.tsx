@@ -13,6 +13,8 @@ import {
   DOCUMENT_TYPES,
   canHaveNewVersion,
   checkDocumentFile,
+  pageProgress,
+  pagesText,
   useApproveSource,
   useDeleteSource,
   useNewVersion,
@@ -168,6 +170,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                 {source.created_by ? ` by ${source.created_by.name}` : ""}
                 {source.approved_by ? ` · Approved by ${source.approved_by.name}` : ""}
               </p>
+              <PageProgress source={source} />
               {source.status === "failed" && source.status_detail ? (
                 <p className="text-sm text-red-700">Why it failed: {source.status_detail}</p>
               ) : null}
@@ -232,6 +235,44 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
             </p>
           )}
         </ConfirmDialog>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Fast-first progress (decision 0015): "12 of 25 pages ready" with a bar while partly ready,
+ * and the pages that could not be read (partly ready or ready). Nothing for DOCX files,
+ * learned answers, or before the worker reports pages.
+ */
+function PageProgress({ source }: { source: KnowledgeSource }) {
+  const progress = pageProgress(source);
+  if (!progress) return null;
+  const reading = source.status === "partially_ready";
+  const showFailed =
+    progress.failed > 0 && (source.status === "partially_ready" || source.status === "ready");
+  if (!reading && !showFailed) return null;
+
+  return (
+    <div className="flex flex-col gap-1">
+      {reading ? (
+        <div className="flex items-center gap-3">
+          <progress
+            aria-label={`Pages of ${source.name} ready`}
+            value={progress.ready}
+            max={progress.total}
+            className="h-2 w-40 overflow-hidden rounded-full accent-teal-600"
+          />
+          <span className="text-xs text-slate-700">
+            {progress.ready} of {pagesText(progress.total)} ready
+          </span>
+        </div>
+      ) : null}
+      {showFailed ? (
+        <p className="text-sm text-amber-800">
+          {pagesText(progress.failed)} could not be read
+          {source.status_detail ? `: ${source.status_detail}` : "."}
+        </p>
       ) : null}
     </div>
   );

@@ -27,6 +27,9 @@ function source(overrides: Record<string, unknown> = {}) {
     version: 1,
     active_version: null,
     chunk_count: null,
+    pages_total: null,
+    pages_ready: null,
+    pages_failed: null,
     created_by: { id: OWNER.id, name: OWNER.name },
     created_at: "2026-12-08T10:00:00Z",
     approved_by: null,
@@ -221,6 +224,140 @@ describe("Knowledge page", () => {
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS * 3));
     expect(backend.calls(LIST)).toHaveLength(3); // no more refreshing when nothing moves
     expect(screen.queryByText("Processing… this list updates by itself.")).not.toBeInTheDocument();
+  });
+  it("shows page progress while partly ready, keeps refreshing, and stops when ready", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const doc = { type: "file", name: "Manual", url: null, file_name: "manual.pdf" };
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: [
+        () =>
+          page([
+            source({
+              ...doc,
+              status: "partially_ready",
+              active_version: 1,
+              chunk_count: 30,
+              pages_total: 25,
+              pages_ready: 12,
+              pages_failed: 0,
+            }),
+          ]),
+        () =>
+          page([
+            source({
+              ...doc,
+              status: "partially_ready",
+              active_version: 1,
+              chunk_count: 50,
+              pages_total: 25,
+              pages_ready: 20,
+              pages_failed: 2,
+              status_detail: "Pages 7 and 9 have no readable text.",
+            }),
+          ]),
+        () =>
+          page([
+            source({
+              ...doc,
+              status: "ready",
+              active_version: 1,
+              chunk_count: 58,
+              pages_total: 25,
+              pages_ready: 23,
+              pages_failed: 2,
+              status_detail: "Pages 7 and 9 have no readable text.",
+            }),
+          ]),
+      ],
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Manual" });
+    expect(row).toHaveTextContent("Partly ready");
+    expect(row).toHaveTextContent("12 of 25 pages ready");
+    const bar = within(row).getByRole("progressbar", { name: "Pages of Manual ready" });
+    expect(bar).toHaveAttribute("value", "12");
+    expect(bar).toHaveAttribute("max", "25");
+    expect(row).not.toHaveTextContent("could not be read");
+    expect(screen.getByText("Processing… this list updates by itself.")).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
+    await waitFor(() => expect(row).toHaveTextContent("20 of 25 pages ready"));
+    expect(row).toHaveTextContent(
+      "2 pages could not be read: Pages 7 and 9 have no readable text.",
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
+    await waitFor(() => expect(row).toHaveTextContent("Ready"));
+    expect(row).not.toHaveTextContent("Partly ready");
+    expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(row).toHaveTextContent("2 pages could not be read"); // still shown when ready
+    expect(row).toHaveTextContent("58 pieces");
+
+    await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS * 3));
+    expect(backend.calls(LIST)).toHaveLength(3); // no more refreshing once ready
+  });
+
+  it("shows no page line for a Word document (it has no pages)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({
+            type: "file",
+            name: "Policy",
+            url: null,
+            file_name: "policy.docx",
+            status: "ready",
+            active_version: 1,
+            chunk_count: 8,
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Policy" });
+    expect(row).toHaveTextContent("8 pieces");
+    expect(row).not.toHaveTextContent(/pages? (ready|could not be read)/);
+    expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("offers a new version while partly ready (replace a wrong upload without waiting)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({
+            type: "file",
+            name: "FAQ",
+            url: null,
+            file_name: "faq.pdf",
+            status: "partially_ready",
+            active_version: 1,
+            pages_total: 10,
+            pages_ready: 1,
+            pages_failed: 0,
+          }),
+          source({
+            id: "s2",
+            name: "Shop",
+            status: "partially_ready",
+            active_version: 1,
+            pages_total: 40,
+            pages_ready: 5,
+            pages_failed: 0,
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const doc = await screen.findByRole("listitem", { name: "FAQ" });
+    expect(within(doc).getByRole("button", { name: "Upload new version" })).toBeEnabled();
+    expect(doc).toHaveTextContent("1 of 10 pages ready");
+    const site = screen.getByRole("listitem", { name: "Shop" });
+    expect(within(site).getByRole("button", { name: "Read website again" })).toBeEnabled();
+    expect(site).toHaveTextContent("5 of 40 pages ready");
   });
 
   it("shows why processing failed, and that the old version still answers", async () => {

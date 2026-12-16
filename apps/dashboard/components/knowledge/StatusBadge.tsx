@@ -20,6 +20,11 @@ export const STATUS_INFO: Record<
     look: "bg-sky-100 text-sky-800",
     help: "Reading and preparing the content.",
   },
+  partially_ready: {
+    label: "Partly ready",
+    look: "bg-teal-100 text-teal-800",
+    help: "The chatbot already answers from the pages that are ready; the rest is still being read.",
+  },
   ready: {
     label: "Ready",
     look: "bg-green-100 text-green-800",

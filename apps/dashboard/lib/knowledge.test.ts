@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { json, mockFetch } from "@/test/fetch-mock";
 
 import type { KnowledgeSource } from "./api";
-import { canHaveNewVersion, checkDocumentFile, isMoving, uploadDocument } from "./knowledge";
+import {
+  canHaveNewVersion,
+  checkDocumentFile,
+  isMoving,
+  pageProgress,
+  pagesText,
+  uploadDocument,
+} from "./knowledge";
 
 const PDF = "application/pdf";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -54,18 +61,37 @@ describe("source states", () => {
     ({ status, type }) as KnowledgeSource;
 
   it("knows which statuses are still moving (the list then refreshes itself)", () => {
-    expect(["approved", "ingesting", "deleting"].every((s) => isMoving(source(s as never)))).toBe(
-      true,
-    );
+    expect(
+      ["approved", "ingesting", "partially_ready", "deleting"].every((s) =>
+        isMoving(source(s as never)),
+      ),
+    ).toBe(true);
     expect(
       ["pending", "ready", "failed", "rejected"].some((s) => isMoving(source(s as never))),
     ).toBe(false);
   });
 
-  it("allows a new version only when finished, and never for learned answers", () => {
+  it("allows a new version once something is searchable or finished, and never for learned answers", () => {
     expect(canHaveNewVersion(source("ready"))).toBe(true);
     expect(canHaveNewVersion(source("failed", "file"))).toBe(true);
+    expect(canHaveNewVersion(source("partially_ready", "file"))).toBe(true);
+    expect(canHaveNewVersion(source("ingesting"))).toBe(false);
     expect(canHaveNewVersion(source("pending"))).toBe(false);
     expect(canHaveNewVersion(source("ready", "learned_answer"))).toBe(false);
+  });
+
+  it("gives page progress only when the source has pages", () => {
+    const counted = (total: number | null, ready: number | null, failed: number | null) =>
+      ({ pages_total: total, pages_ready: ready, pages_failed: failed }) as KnowledgeSource;
+    expect(pageProgress(counted(25, 12, 2))).toEqual({ ready: 12, total: 25, failed: 2 });
+    expect(pageProgress(counted(25, 12, null))).toEqual({ ready: 12, total: 25, failed: 0 });
+    expect(pageProgress(counted(null, null, null))).toBeNull(); // DOCX, learned answer, not yet reported
+    expect(pageProgress(counted(0, 0, 0))).toBeNull();
+  });
+
+  it("says page or pages", () => {
+    expect(pagesText(1)).toBe("1 page");
+    expect(pagesText(0)).toBe("0 pages");
+    expect(pagesText(25)).toBe("25 pages");
   });
 });
