@@ -23,6 +23,10 @@ export type KnowledgeSourceStatus = CoreSchemas["KnowledgeSourceStatus"];
 export type KnowledgeSourceType = CoreSchemas["KnowledgeSourceType"];
 export type KnowledgeCandidate = CoreSchemas["KnowledgeCandidate"];
 export type CandidateStatus = CoreSchemas["CandidateStatus"];
+export type AnalyticsSummary = CoreSchemas["AnalyticsSummary"];
+export type UnansweredQuestion = CoreSchemas["UnansweredQuestion"];
+export type Usage = CoreSchemas["Usage"];
+export type UsageMetric = CoreSchemas["UsageMetric"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */
 export const PAGE_SIZE = 20;
