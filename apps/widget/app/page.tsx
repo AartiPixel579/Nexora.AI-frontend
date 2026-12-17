@@ -1,4 +1,5 @@
 import { BackendStatus } from "@/components/BackendStatus";
+import { TryIt } from "@/components/TryIt";
 
 export default function WidgetTestPage() {
   return (
@@ -8,6 +9,7 @@ export default function WidgetTestPage() {
         Test page for the chat widget that client companies put on their websites.
       </p>
       <BackendStatus />
+      <TryIt />
     </main>
   );
 }
