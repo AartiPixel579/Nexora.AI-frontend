@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { ApiKeyWithSecret } from "@/lib/api";
 
 import { Button } from "../ui";
+import { InstallChatbot } from "./InstallChatbot";
 
 export function SecretOnce({ created, onDone }: { created: ApiKeyWithSecret; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -54,6 +55,12 @@ export function SecretOnce({ created, onDone }: { created: ApiKeyWithSecret; onD
           ? "Secret key: use it only on your own servers (X-API-Key header). Never put it in a website or app."
           : "Publishable key: put it in the chat widget on your website. It only works on the allowed domains."}
       </p>
+      {isSecret ? null : (
+        <InstallChatbot
+          publishableKey={created.key}
+          allowedDomains={created.api_key.allowed_domains}
+        />
+      )}
       <div>
         <Button variant="secondary" onClick={onDone}>
           I have saved it
