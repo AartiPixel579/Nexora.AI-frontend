@@ -70,8 +70,9 @@ const core = createCoreClient();
 const { data, error } = await core.GET("/v1/tenant/settings");
 ```
 
-The request and response types come from the backend's contract
-(`docs/openapi/core.yaml` in the backend repo). After the contract changes:
+The request and response types come from the backend's contracts
+(`docs/openapi/core.yaml` and `forms.yaml` in the backend repo; `createFormsClient()` for
+forms-service). After a contract changes:
 
 ```powershell
 npm run api:types

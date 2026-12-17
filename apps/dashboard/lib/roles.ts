@@ -22,6 +22,10 @@ const RULES = {
   reviewCandidates: ["owner", "admin", "knowledge_editor"],
   /** Analytics and plan usage (/v1/analytics/*, /v1/usage, F11) */
   viewAnalytics: ["owner", "admin", "viewer"],
+  /** See form templates (GET /v1/forms/templates: every role, F08) */
+  viewForms: ["owner", "admin", "knowledge_editor", "agent", "viewer"],
+  /** Create, change, archive form templates and see their document */
+  manageForms: ["owner", "admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof RULES;
