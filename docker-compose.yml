@@ -31,6 +31,8 @@ x-next-app: &next-app
   environment:
     # Where core-service is: its container name on the backend's Docker network
     CORE_API_URL: ${CORE_API_URL:-http://core:8001}
+    # Where forms-service is (form templates, F08), on the same backend network
+    FORMS_API_URL: ${FORMS_API_URL:-http://forms:8004}    
     # Notice file changes on Windows folders mounted into Docker (hot reload)
     WATCHPACK_POLLING: "true"
     CHOKIDAR_USEPOLLING: "true"
