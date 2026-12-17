@@ -2,7 +2,8 @@
  * The backend's error format (platform-common):
  *   { "error": { "code", "message", "details", "request_id" } }
  * For validation errors, details is { field: ["message", ...] }, possibly nested
- * (e.g. { colors: { primary: ["..."] } }).
+ * (e.g. { colors: { primary: ["..."] } }), or a list with one entry per item
+ * (forms: { fields: [{}, { key: ["..."] }] } -> "fields.1.key").
  */
 
 export type ApiErrorBody = {
@@ -45,6 +46,8 @@ export function flattenDetails(details: unknown, prefix = ""): FieldErrors {
     if (Array.isArray(value)) {
       const first = value.find((item) => typeof item === "string");
       if (first) fields[name] = first;
+      // A list of objects (forms: one entry per template field) -> "fields.2.rules.min"
+      else Object.assign(fields, flattenDetails(value, name));
     } else if (typeof value === "string") {
       fields[name] = value;
     } else {

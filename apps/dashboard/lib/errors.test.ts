@@ -12,6 +12,25 @@ describe("backend errors", () => {
     ).toEqual({ email: "Enter a valid email address.", "colors.primary": "Not a colour." });
   });
 
+  it("reads a list with one entry per item (forms template fields), by position", () => {
+    expect(
+      flattenDetails({
+        fields: [
+          { key: ["Used by another field."] },
+          {},
+          { key: ["Used by another field."] },
+          { rules: { min: ["Must not be greater than max."] } },
+        ],
+        fields_errors: ["Field keys must be unique."],
+      }),
+    ).toEqual({
+      "fields.0.key": "Used by another field.",
+      "fields.2.key": "Used by another field.",
+      "fields.3.rules.min": "Must not be greater than max.",
+      fields_errors: "Field keys must be unique.",
+    });
+  });
+
   it("reads the platform-common error format", () => {
     const error = toApiError(400, {
       error: {

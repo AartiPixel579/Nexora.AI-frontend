@@ -10,10 +10,13 @@ vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).
 
 describe("TopBar", () => {
   it.each([
-    ["owner", ["Home", "Knowledge", "Learned answers", "Analytics", "API keys", "Branding"]],
-    ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Branding"]],
-    ["viewer", ["Home", "Knowledge", "Analytics", "Branding"]],
-    ["agent", ["Home", "Branding"]],
+    [
+      "owner",
+      ["Home", "Knowledge", "Learned answers", "Forms", "Analytics", "API keys", "Branding"],
+    ],
+    ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms", "Branding"]],
+    ["viewer", ["Home", "Knowledge", "Forms", "Analytics", "Branding"]],
+    ["agent", ["Home", "Forms", "Branding"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {
     mockFetch(sessionAs(role));
     renderWithProviders(<TopBar />);
