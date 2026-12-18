@@ -15,6 +15,8 @@
   "dependencies": {
     "@nexora/api": "*",
     "@tanstack/react-query": "~5.108.6",
+    "docx-preview": "~0.4.1",
+    "exceljs": "~4.4.0",
     "next": "~16.5.1",
     "react": "~19.3.1",
     "react-dom": "~19.3.1"
