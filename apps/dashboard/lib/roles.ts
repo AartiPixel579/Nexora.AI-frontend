@@ -26,6 +26,8 @@ const RULES = {
   viewForms: ["owner", "admin", "knowledge_editor", "agent", "viewer"],
   /** Create, change, archive form templates and see their document */
   manageForms: ["owner", "admin"],
+  /** Team: list, add, change role, deactivate teammates (/v1/users, B10) */
+  manageTeam: ["owner", "admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof RULES;
