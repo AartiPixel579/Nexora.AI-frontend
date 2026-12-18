@@ -14,6 +14,7 @@ export const api = createCoreClient(baseUrl, authFetch);
 export type Me = CoreSchemas["Me"];
 export type Role = CoreSchemas["Role"];
 export type User = CoreSchemas["User"];
+export type SourcePreview = CoreSchemas["SourcePreview"];
 export type TenantSettings = CoreSchemas["TenantSettings"];
 export type UpdateTenantSettings = CoreSchemas["UpdateTenantSettingsRequest"];
 export type ApiKey = CoreSchemas["ApiKey"];

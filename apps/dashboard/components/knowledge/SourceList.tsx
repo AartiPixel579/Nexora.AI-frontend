@@ -24,6 +24,7 @@ import {
 
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button, FormMessage, TextField } from "../ui";
+import { SourcePreview } from "./SourcePreview";
 import { StatusBadge } from "./StatusBadge";
 
 const SOURCE_CONFLICT =
@@ -46,6 +47,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<KnowledgeSource | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const approve = useApproveSource();
   const reject = useRejectSource();
@@ -100,6 +102,11 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                 <span className="text-xs text-slate-500">{TYPE_LABELS[source.type]}</span>
                 <StatusBadge status={source.status} />
                 <span className="ml-auto flex flex-wrap gap-2">
+                  {!busy ? (
+                    <Button variant="secondary" onClick={() => setPreviewing(source)}>
+                      Preview
+                    </Button>
+                  ) : null}
                   {canReview && source.status === "pending" ? (
                     <>
                       <Button
@@ -157,8 +164,18 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
               </div>
 
               <p className="text-xs break-all text-slate-600">
-                {source.url ??
-                  [source.file_name, formatBytes(source.size_bytes)].filter(Boolean).join(" · ")}
+                {source.url ? (
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-700 underline"
+                  >
+                    {source.url}
+                  </a>
+                ) : (
+                  [source.file_name, formatBytes(source.size_bytes)].filter(Boolean).join(" · ")
+                )}
               </p>
               <p className="text-xs text-slate-600">
                 Version {source.version}
@@ -185,6 +202,10 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
           );
         })}
       </ul>
+
+      {previewing ? (
+        <SourcePreview source={previewing} onClose={() => setPreviewing(null)} />
+      ) : null}
 
       {pending ? (
         <ConfirmDialog

@@ -481,8 +481,46 @@ describe("Knowledge page", () => {
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("listitem", { name: "Help centre" });
-    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    // the only action: look at it (Preview); the website address opens in a new tab
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Preview"]);
+    expect(within(row).getByRole("link", { name: "https://www.acme.com/help" })).toHaveAttribute(
+      "target",
+      "_blank",
+    );
     expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+  });
+
+  it("opens the preview window from the list", async () => {
+    mockFetch({
+      ...sessionAs("viewer"),
+      [LIST]: () => page([source()]),
+      "GET /api/core/v1/knowledge-sources/s1/preview": () =>
+        json({
+          type: "url",
+          file_url: null,
+          file_name: null,
+          content_type: null,
+          size_bytes: null,
+          expires_at: null,
+          website_url: "https://www.acme.com/help",
+          question: null,
+          answer: null,
+        }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Preview" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Help centre" });
+    expect(await within(dialog).findByText(/read by the chatbot/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("is not available to the agent role", async () => {

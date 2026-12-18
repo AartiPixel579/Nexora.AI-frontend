@@ -549,6 +549,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-sources/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * See what a source contains (any status except deleting)
+         * @description Roles: owner, admin, knowledge_editor, viewer. For a document: a short-lived link to the
+         *     file (5 minutes) that the dashboard reads to show it on screen (PDF, Word, Excel, text,
+         *     images); other types can be downloaded with it. For a website: its
+         *     address. For a learned answer: its question and answer. Written to the audit log
+         *     (`knowledge_source.previewed`). `409 conflict` while the source is being deleted.
+         */
+        get: operations["knowledge_sources_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-sources/{id}/approve": {
         parameters: {
             query?: never;
@@ -1116,6 +1143,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/api-keys/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a client's API key for another service (decision 0010)
+         * @description Caller: chat, forms, voice, when a client calls them with an API key. Core runs the
+         *     same checks as for its own key logins (B11): the key exists, is not revoked, has the
+         *     given type, the company is active, and for a publishable key the browser `Origin`
+         *     (sent here as `origin`) is in the key's `allowed_domains`.
+         *     The service token has no tenant (the key tells which tenant it is).
+         *     Callers must not cache the answer: a revoked key is refused at once everywhere.
+         *     `401` = the caller answers 401 to its client; `403` = the caller answers 403.
+         */
+        post: operations["internal_api_keys_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1379,6 +1432,12 @@ export interface components {
             languages: string[];
             default_language: string;
             enabled_features: components["schemas"]["EnabledFeatures"];
+            /**
+             * @description The key's websites. The chat page lets only these websites show the chat bubble
+             *     (Content-Security-Policy frame-ancestors). Our own chat page (CHAT_PAGE_HOSTS) is
+             *     always accepted for publishable keys, so companies list only their own websites.
+             */
+            allowed_domains: string[];
         };
         /** @enum {string} */
         KnowledgeSourceType: "url" | "file" | "learned_answer";
@@ -1488,6 +1547,32 @@ export interface components {
         };
         RejectRequest: {
             reason: string;
+        };
+        SourcePreview: {
+            /** @enum {string} */
+            type: "file" | "url" | "learned_answer";
+            /**
+             * Format: uri
+             * @description Documents only. Works for 5 minutes; ask again for a new one. Always sent as a
+             *     download (Content-Disposition attachment), so the file is never shown as a web page
+             *     on the storage address; the dashboard draws it itself.
+             */
+            file_url: string | null;
+            file_name: string | null;
+            /** @description Documents only. The dashboard picks its viewer from it. */
+            content_type: string | null;
+            size_bytes: number | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            /**
+             * Format: uri
+             * @description Websites only.
+             */
+            website_url: string | null;
+            /** @description Learned answers only. */
+            question: string | null;
+            /** @description Learned answers only. */
+            answer: string | null;
         };
         LearnedAnswerContent: {
             question: string;
@@ -1714,6 +1799,20 @@ export interface components {
         };
         EventsAccepted: {
             accepted: number;
+        };
+        VerifyApiKeyRequest: {
+            /** @description The full key the client sent (`sk_...` or `pk_...`). */
+            key: string;
+            type: components["schemas"]["ApiKeyType"];
+            /** @description The browser's Origin header (publishable keys only), e.g. https://www.acme.in */
+            origin?: string | null;
+        };
+        VerifiedApiKey: {
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            api_key_id: string;
+            type: components["schemas"]["ApiKeyType"];
         };
         Quota: {
             metric: string;
@@ -2707,6 +2806,33 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    knowledge_sources_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the source contains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreview"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     knowledge_sources_approve: {
         parameters: {
             query?: never;
@@ -3473,6 +3599,49 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["NotAuthenticated"];
+        };
+    };
+    internal_api_keys_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyApiKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description The key is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifiedApiKey"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            /** @description Unknown, malformed or revoked key, a key of the other type, or an inactive company (or no valid service token). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A publishable key used from a website that is not in its allowed_domains (or without origin). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
 }
