@@ -7,21 +7,13 @@
  */
 import { useState, type ReactNode } from "react";
 
-import { chatLink, websiteCode, widgetHost } from "@/lib/install";
+import { chatLink, websiteCode } from "@/lib/install";
 
 import { Button } from "../ui";
 
-export function InstallChatbot({
-  publishableKey,
-  allowedDomains,
-}: {
-  publishableKey: string;
-  allowedDomains: string[];
-}) {
+export function InstallChatbot({ publishableKey }: { publishableKey: string }) {
   const link = chatLink(publishableKey);
   const code = websiteCode(publishableKey);
-  const host = widgetHost();
-  const hostAllowed = allowedDomains.includes(host);
 
   return (
     <div className="flex flex-col gap-5 rounded-md border border-slate-300 bg-white p-4">
@@ -74,13 +66,6 @@ export function InstallChatbot({
         <strong>Important:</strong> the chatbot only works on websites you allow. Add your
         website&apos;s address (for example <strong>www.yourcompany.com</strong>) under{" "}
         <strong>Edit → Allowed website domains</strong>.
-        {hostAllowed ? null : (
-          <>
-            {" "}
-            For the button link to open, also add <strong>{host}</strong> (where the chat page
-            runs).
-          </>
-        )}
       </Note>
     </div>
   );

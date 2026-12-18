@@ -86,13 +86,13 @@ describe("API keys page", () => {
     // plain-words steps: paste into <head>, publish; no example domain of ours
     expect(screen.getByText(/part\s+of your website/)).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("www.yourcompany.com");
-    // the chat page's own host is not allowed yet: say so
-    expect(screen.getByRole("note")).toHaveTextContent("also add localhost");
+    // companies list only their own websites: never "also add our host"
+    expect(screen.getByRole("note")).not.toHaveTextContent("also add");
     await user.click(screen.getByRole("button", { name: "Copy Chat bubble code" }));
     expect(await navigator.clipboard.readText()).toContain(`data-key="${full}"`);
   });
 
-  it("no extra host line when the chat page's host is allowed, and no install box for secret keys", async () => {
+  it("has no install box for secret keys", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([]),
@@ -121,7 +121,6 @@ describe("API keys page", () => {
     await user.click(screen.getByRole("button", { name: "Add domain" }));
     await user.click(screen.getByRole("button", { name: "Create key" }));
     expect(await screen.findByLabelText("Button link")).toBeInTheDocument();
-    expect(screen.getByRole("note")).not.toHaveTextContent("also add");
     await user.click(screen.getByRole("button", { name: "I have saved it" }));
 
     await user.click(screen.getByRole("button", { name: "Create key" }));
