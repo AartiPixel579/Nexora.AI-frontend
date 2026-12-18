@@ -1,0 +1,104 @@
+"use client";
+
+/** Team (backend B10): the company's dashboard users, their roles, add and deactivate. */
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { PAGE_SIZE, api, type Role } from "./api";
+import { ApiError, errorMessage, unwrap } from "./errors";
+
+export const TEAM_KEY = ["team"] as const;
+
+/** Every role, in the order the dashboard shows them, with what each one may do. */
+export const ROLES: { role: Role; label: string; can: string }[] = [
+  { role: "owner", label: "Owner", can: "Everything, including managing owners." },
+  {
+    role: "admin",
+    label: "Admin",
+    can: "Everything except managing owners: approve sources, API keys, branding, team.",
+  },
+  {
+    role: "knowledge_editor",
+    label: "Knowledge editor",
+    can: "Add documents and websites, review learned answers. Cannot approve sources.",
+  },
+  { role: "agent", label: "Agent", can: "Handles chats handed over to a person." },
+  { role: "viewer", label: "Viewer", can: "Sees knowledge and analytics. Changes nothing." },
+];
+
+export function roleLabel(role: Role): string {
+  return ROLES.find((item) => item.role === role)?.label ?? role;
+}
+
+/** Only an owner may give (or take away) the owner role; same rule as the backend. */
+export function rolesYouCanGive(myRole: Role | undefined): Role[] {
+  const all = ROLES.map((item) => item.role);
+  return myRole === "owner" ? all : all.filter((role) => role !== "owner");
+}
+
+/** May this user change or deactivate that teammate? (never yourself, owners only by owners) */
+export function canManage(
+  me: { id: string; role: Role } | null | undefined,
+  teammate: { id: string; role: Role; is_active: boolean },
+): boolean {
+  if (!me || me.id === teammate.id || !teammate.is_active) return false;
+  return teammate.role !== "owner" || me.role === "owner";
+}
+
+/** Team messages: the backend's own text for its rules (409), otherwise the usual ones. */
+export function teamError(error: unknown): string {
+  if (error instanceof ApiError && error.code === "conflict") return error.message;
+  return errorMessage(error);
+}
+
+export function useTeam({ page, showDeactivated }: { page: number; showDeactivated: boolean }) {
+  return useQuery({
+    queryKey: [...TEAM_KEY, { page, showDeactivated }],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/users", {
+          params: {
+            query: {
+              page,
+              page_size: PAGE_SIZE,
+              ...(showDeactivated ? {} : { is_active: true }),
+            },
+          },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+function useRefreshTeam() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: TEAM_KEY });
+}
+
+export function useAddTeammate() {
+  const refresh = useRefreshTeam();
+  return useMutation({
+    mutationFn: async (input: { name: string; email: string; role: Role; password: string }) =>
+      unwrap(await api.POST("/v1/users", { body: input })),
+    onSettled: refresh,
+  });
+}
+
+export function useChangeRole() {
+  const refresh = useRefreshTeam();
+  return useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: Role }) =>
+      unwrap(await api.PATCH("/v1/users/{id}", { params: { path: { id } }, body: { role } })),
+    onSettled: refresh,
+  });
+}
+
+export function useDeactivate() {
+  const refresh = useRefreshTeam();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.DELETE("/v1/users/{id}", { params: { path: { id } } });
+      if (!result.response.ok) unwrap(result);
+    },
+    onSettled: refresh,
+  });
+}

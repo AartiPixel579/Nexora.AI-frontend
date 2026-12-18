@@ -12,7 +12,16 @@ describe("TopBar", () => {
   it.each([
     [
       "owner",
-      ["Home", "Knowledge", "Learned answers", "Forms", "Analytics", "API keys", "Branding"],
+      [
+        "Home",
+        "Knowledge",
+        "Learned answers",
+        "Forms",
+        "Analytics",
+        "API keys",
+        "Team",
+        "Branding",
+      ],
     ],
     ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms", "Branding"]],
     ["viewer", ["Home", "Knowledge", "Forms", "Analytics", "Branding"]],

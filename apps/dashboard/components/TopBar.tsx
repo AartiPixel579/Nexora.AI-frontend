@@ -16,6 +16,7 @@ const LINKS: { href: string; label: string; needs?: Permission }[] = [
   { href: "/forms", label: "Forms", needs: "viewForms" },
   { href: "/analytics", label: "Analytics", needs: "viewAnalytics" },
   { href: "/settings/api-keys", label: "API keys", needs: "manageApiKeys" },
+  { href: "/settings/team", label: "Team", needs: "manageTeam" },
   { href: "/settings/branding", label: "Branding" },
 ];
 
