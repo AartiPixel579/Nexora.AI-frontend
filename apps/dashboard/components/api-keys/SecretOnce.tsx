@@ -55,12 +55,7 @@ export function SecretOnce({ created, onDone }: { created: ApiKeyWithSecret; onD
           ? "Secret key: use it only on your own servers (X-API-Key header). Never put it in a website or app."
           : "Publishable key: the chatbot on your website uses it. It only works on the websites you allow."}
       </p>
-      {isSecret ? null : (
-        <InstallChatbot
-          publishableKey={created.key}
-          allowedDomains={created.api_key.allowed_domains}
-        />
-      )}
+      {isSecret ? null : <InstallChatbot publishableKey={created.key} />}
       <div>
         <Button variant="secondary" onClick={onDone}>
           I have saved it

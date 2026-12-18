@@ -14,15 +14,6 @@ export const WIDGET_URL = (process.env.NEXT_PUBLIC_WIDGET_URL ?? "http://localho
   "",
 );
 
-/** The widget's host name: it must be among the key's allowed websites for the chat page. */
-export function widgetHost(base: string = WIDGET_URL): string {
-  try {
-    return new URL(base).hostname;
-  } catch {
-    return "localhost";
-  }
-}
-
 export function chatLink(key: string, base: string = WIDGET_URL): string {
   return `${base}/c/${encodeURIComponent(key)}`;
 }
