@@ -53,7 +53,7 @@ export function SecretOnce({ created, onDone }: { created: ApiKeyWithSecret; onD
       <p className="text-sm text-slate-700">
         {isSecret
           ? "Secret key: use it only on your own servers (X-API-Key header). Never put it in a website or app."
-          : "Publishable key: put it in the chat widget on your website. It only works on the allowed domains."}
+          : "Publishable key: the chatbot on your website uses it. It only works on the websites you allow."}
       </p>
       {isSecret ? null : (
         <InstallChatbot

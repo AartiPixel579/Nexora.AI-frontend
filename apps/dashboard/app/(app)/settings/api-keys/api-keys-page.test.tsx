@@ -73,26 +73,26 @@ describe("API keys page", () => {
     await user.click(screen.getByRole("button", { name: "Add domain" }));
     await user.click(screen.getByRole("button", { name: "Create key" }));
 
-    expect(await screen.findByLabelText("Chat link")).toHaveTextContent(
+    expect(await screen.findByLabelText("Button link")).toHaveTextContent(
       `http://localhost:3001/c/${full}`,
     );
-    expect(screen.getByLabelText("Website code")).toHaveTextContent(
+    expect(screen.getByLabelText("Chat bubble code")).toHaveTextContent(
       `<script src="http://localhost:3001/widget.js" data-key="${full}" async></script>`,
     );
-    expect(screen.getByRole("link", { name: "Open the chat page" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Try the chat page" })).toHaveAttribute(
       "href",
       `http://localhost:3001/c/${full}`,
     );
+    // plain-words steps: paste into <head>, publish; no example domain of ours
+    expect(screen.getByText(/part\s+of your website/)).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("www.yourcompany.com");
     // the chat page's own host is not allowed yet: say so
-    expect(screen.getByRole("note")).toHaveTextContent(
-      "Add localhost to this key's allowed domains",
-    );
-
-    await user.click(screen.getByRole("button", { name: "Copy Website code" }));
+    expect(screen.getByRole("note")).toHaveTextContent("also add localhost");
+    await user.click(screen.getByRole("button", { name: "Copy Chat bubble code" }));
     expect(await navigator.clipboard.readText()).toContain(`data-key="${full}"`);
   });
 
-  it("has no warning when the chat page's host is allowed, and no install box for secret keys", async () => {
+  it("no extra host line when the chat page's host is allowed, and no install box for secret keys", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([]),
@@ -120,8 +120,8 @@ describe("API keys page", () => {
     await user.type(screen.getByLabelText("Allowed website domains"), "localhost");
     await user.click(screen.getByRole("button", { name: "Add domain" }));
     await user.click(screen.getByRole("button", { name: "Create key" }));
-    expect(await screen.findByLabelText("Chat link")).toBeInTheDocument();
-    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("Button link")).toBeInTheDocument();
+    expect(screen.getByRole("note")).not.toHaveTextContent("also add");
     await user.click(screen.getByRole("button", { name: "I have saved it" }));
 
     await user.click(screen.getByRole("button", { name: "Create key" }));
@@ -129,7 +129,7 @@ describe("API keys page", () => {
     await user.type(screen.getByLabelText("Name"), "Server");
     await user.click(screen.getByRole("button", { name: "Create key" }));
     expect(await screen.findByLabelText("Full API key")).toHaveTextContent("sk_");
-    expect(screen.queryByLabelText("Chat link")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Button link")).not.toBeInTheDocument();
     expect(backend.calls("POST /api/core/v1/api-keys")).toHaveLength(2);
   });
 
