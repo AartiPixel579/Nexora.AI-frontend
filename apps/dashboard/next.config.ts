@@ -1,13 +1,14 @@
 import type { NextConfig } from "next";
 
 /**
- * The browser calls /api/core/... and /api/forms/... on this app; Next.js forwards them to
- * core-service and forms-service. So the browser never talks to the backend directly (no
- * CORS needed), and the backend addresses are server settings (CORE_API_URL, FORMS_API_URL),
- * not something baked into the page.
+ * The browser calls /api/core/..., /api/forms/... and /api/chat/... on this app; Next.js
+ * forwards them to core-service, forms-service and chat-service (chat history). So the browser
+ * never talks to the backend directly (no CORS needed), and the backend addresses are server
+ * settings (CORE_API_URL, FORMS_API_URL, CHAT_API_URL), not something baked into the page.
  */
 const coreApiUrl = process.env.CORE_API_URL ?? "http://localhost:8001";
 const formsApiUrl = process.env.FORMS_API_URL ?? "http://localhost:8004";
+const chatApiUrl = process.env.CHAT_API_URL ?? "http://localhost:8002";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@nexora/api"],
@@ -24,6 +25,8 @@ const nextConfig: NextConfig = {
       { source: "/api/core/:path*", destination: `${coreApiUrl}/:path*` },
       { source: "/api/forms/health/", destination: `${formsApiUrl}/health/` },
       { source: "/api/forms/:path*", destination: `${formsApiUrl}/:path*` },
+      { source: "/api/chat/health/", destination: `${chatApiUrl}/health/` },
+      { source: "/api/chat/:path*", destination: `${chatApiUrl}/:path*` },
     ];
   },
 };

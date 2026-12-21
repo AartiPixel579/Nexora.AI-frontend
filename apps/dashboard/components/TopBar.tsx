@@ -13,6 +13,7 @@ const LINKS: { href: string; label: string; needs?: Permission }[] = [
   { href: "/", label: "Home" },
   { href: "/knowledge", label: "Knowledge", needs: "viewSources" },
   { href: "/knowledge/candidates", label: "Learned answers", needs: "reviewCandidates" },
+  { href: "/conversations", label: "Conversations", needs: "viewConversations" },
   { href: "/forms", label: "Forms", needs: "viewForms" },
   { href: "/analytics", label: "Analytics", needs: "viewAnalytics" },
   { href: "/settings/api-keys", label: "API keys", needs: "manageApiKeys" },

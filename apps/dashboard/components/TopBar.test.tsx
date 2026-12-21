@@ -16,6 +16,7 @@ describe("TopBar", () => {
         "Home",
         "Knowledge",
         "Learned answers",
+        "Conversations",
         "Forms",
         "Analytics",
         "API keys",
@@ -25,7 +26,7 @@ describe("TopBar", () => {
     ],
     ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms", "Branding"]],
     ["viewer", ["Home", "Knowledge", "Forms", "Analytics", "Branding"]],
-    ["agent", ["Home", "Forms", "Branding"]],
+    ["agent", ["Home", "Conversations", "Forms", "Branding"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {
     mockFetch(sessionAs(role));
     renderWithProviders(<TopBar />);

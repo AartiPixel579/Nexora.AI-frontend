@@ -26,6 +26,8 @@ const RULES = {
   viewForms: ["owner", "admin", "knowledge_editor", "agent", "viewer"],
   /** Create, change, archive form templates and see their document */
   manageForms: ["owner", "admin"],
+  /** Chat history with the sources of each answer (chat-service; agents for handoffs) */
+  viewConversations: ["owner", "agent"],
   /** Team: list, add, change role, deactivate teammates (/v1/users, B10) */
   manageTeam: ["owner", "admin"],
 } as const satisfies Record<string, readonly Role[]>;
