@@ -16,8 +16,10 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   async rewrites() {
     return [
-      // First the paths that end with "/" (e.g. /health/), so the slash is kept
-      { source: "/api/core/:path*/", destination: `${coreApiUrl}/:path*/` },
+      // /health/ is the only backend path that ends with "/": forward exactly that one. A
+      // general "/api/core/:path*/" rule also matched /api/core/v1/auth/me on Vercel (where the
+      // trailing slash of a rule is optional) and sent /v1/auth/me/ to core: 404.
+      { source: "/api/core/health/", destination: `${coreApiUrl}/health/` },
       { source: "/api/core/:path*", destination: `${coreApiUrl}/:path*` },
       { source: "/api/chat/:path*", destination: `${chatApiUrl}/:path*` },
     ];
