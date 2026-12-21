@@ -1,5 +1,5 @@
-/** The chat page: branding, asking, sources, errors, and keeping the conversation. */
-import { render, screen, waitFor, within } from "@testing-library/react";
+/** The chat page: branding, asking, hidden sources, errors, and keeping the conversation. */
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -109,11 +109,9 @@ describe("ChatWindow", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("Open the app and tap Forgot PIN.")).toBeInTheDocument();
-    const sources = screen.getByRole("list", { name: "Sources" });
-    expect(within(sources).getByRole("link", { name: "PIN help" })).toHaveAttribute(
-      "href",
-      "https://acme.in/pin",
-    );
+    // The answer has sources, but visitors do not see them (only the dashboard and agents)
+    expect(screen.queryByRole("list", { name: "Sources" })).not.toBeInTheDocument();
+    expect(screen.queryByText("PIN help")).not.toBeInTheDocument();
     const start = api.calls(START)[0];
     expect(start.headers.get("X-Publishable-Key")).toBe(KEY);
     expect(await start.json()).toEqual({ language: "en" });
@@ -128,7 +126,7 @@ describe("ChatWindow", () => {
     expect(api.calls(START)).toHaveLength(1); // the same conversation
   });
 
-  it("shows a document source with its page", async () => {
+  it("does not show a document source with its page either", async () => {
     backend({
       [CONFIG]: () => json(config),
       [START]: () => started(),
@@ -147,7 +145,8 @@ describe("ChatWindow", () => {
     await user.type(screen.getByLabelText("Your question"), "Fees?");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("Fee schedule, page 3")).toBeInTheDocument();
+    expect(await screen.findByText("The fee is 100 rupees.")).toBeInTheDocument();
+    expect(screen.queryByText(/Fee schedule/)).not.toBeInTheDocument();
   });
 
   it("keeps the question and shows the server's message when the answer fails", async () => {

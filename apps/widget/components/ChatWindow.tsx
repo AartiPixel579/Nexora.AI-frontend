@@ -2,7 +2,7 @@
 
 /**
  * The chat a visitor sees (hosted chat page and website bubble): the company's branding,
- * the messages, and a box to ask. Answers come from the company's knowledge, with sources.
+ * the messages, and a box to ask. Answers come from the company's knowledge.
  *
  * The conversation starts with the first question; it is kept in the tab (sessionStorage),
  * so a reload keeps it. An expired conversation token simply starts a new conversation.
@@ -17,7 +17,6 @@ import {
   startConversation,
   type ChatMessage,
   type Conversation,
-  type Source,
   type WidgetConfig,
 } from "@/lib/chat";
 
@@ -176,15 +175,9 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
       </header>
 
       <div role="log" aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-        <Bubble role="assistant" color={primary} content={config.welcome_message} sources={[]} />
+        <Bubble role="assistant" color={primary} content={config.welcome_message} />
         {messages.map((message) => (
-          <Bubble
-            key={message.id}
-            role={message.role}
-            color={primary}
-            content={message.content}
-            sources={message.sources}
-          />
+          <Bubble key={message.id} role={message.role} color={primary} content={message.content} />
         ))}
         {sending ? (
           <p role="status" className="text-sm text-slate-500">
@@ -227,15 +220,18 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
   );
 }
 
+/**
+ * One message. Answers carry `sources` from chat-service, but visitors do not see them: the
+ * labels ("Document, page 7") meant little to them and showed even on a "hello" answer.
+ * The dashboard and agents still get the sources from the API.
+ */
 function Bubble({
   role,
   content,
-  sources,
   color,
 }: {
   role: ChatMessage["role"];
   content: string;
-  sources: Source[];
   color: string;
 }) {
   const mine = role === "user";
@@ -249,29 +245,6 @@ function Bubble({
       >
         {content}
       </p>
-      {sources.length > 0 ? (
-        <ul aria-label="Sources" className="flex max-w-[85%] flex-wrap gap-1 text-xs">
-          {sources.map((source) => (
-            <li key={`${source.knowledge_source_id}-${source.page ?? ""}`}>
-              {source.url ? (
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-700 underline"
-                >
-                  {source.title}
-                </a>
-              ) : (
-                <span className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-600">
-                  {source.title}
-                  {source.page ? `, page ${source.page}` : ""}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   );
 }
