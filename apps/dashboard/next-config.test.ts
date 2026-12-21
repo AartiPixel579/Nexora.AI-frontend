@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** The /api/core and /api/forms forwarding rules never add a "/" to an API path. */
+/** The /api/core, /api/forms and /api/chat forwarding rules never add a "/" to an API path. */
 import { describe, expect, it } from "vitest";
 
 import nextConfig from "./next.config";
@@ -28,6 +28,18 @@ describe("forwarding to the backend", () => {
     expect(all).toContainEqual({
       source: "/api/core/:path*",
       destination: "http://localhost:8001/:path*",
+    });
+  });
+
+  it("forwards the chat history to chat-service", async () => {
+    const all = await rules();
+    expect(all).toContainEqual({
+      source: "/api/chat/health/",
+      destination: "http://localhost:8002/health/",
+    });
+    expect(all).toContainEqual({
+      source: "/api/chat/:path*",
+      destination: "http://localhost:8002/:path*",
     });
   });
 });

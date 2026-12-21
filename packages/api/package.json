@@ -7,9 +7,10 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "types": "npm run types:core && npm run types:forms",
+    "types": "npm run types:core && npm run types:forms && npm run types:chat",
     "types:core": "openapi-typescript https://raw.githubusercontent.com/AartiPixel579/Nexora.AI-backend/main/docs/openapi/core.yaml -o src/generated/core.ts",
     "types:forms": "openapi-typescript https://raw.githubusercontent.com/AartiPixel579/Nexora.AI-backend/main/docs/openapi/forms.yaml -o src/generated/forms.ts",
+    "types:chat": "openapi-typescript https://raw.githubusercontent.com/AartiPixel579/Nexora.AI-backend/main/docs/openapi/chat.yaml -o src/generated/chat.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -19,6 +19,8 @@ describe("roleCan (same rules as the backend)", () => {
     expect(roleCan(role, "viewForms")).toBe(true); // every role may look at form templates
     expect(roleCan(role, "manageForms")).toBe(forms);
     expect(roleCan(role, "manageTeam")).toBe(keys); // same roles as API keys: owner, admin
+    // chat history: owners, and agents for handoffs
+    expect(roleCan(role, "viewConversations")).toBe(role === "owner" || role === "agent");
   });
 
   it("allows nothing without a user", () => {
