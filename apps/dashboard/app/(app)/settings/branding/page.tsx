@@ -1,18 +1,18 @@
 "use client";
 
 /** Settings > Branding (F02): change the branding and languages at any time. */
-import { useState } from "react";
 
 import { BrandingForm } from "@/components/branding/BrandingForm";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { useTenantSettings } from "@/lib/settings";
 import { useCanEditSettings } from "@/lib/use-can-edit-settings";
+import { useFlash } from "@/lib/use-flash";
 
 export default function BrandingSettingsPage() {
   const settings = useTenantSettings();
   const canEdit = useCanEditSettings();
-  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const [savedVersion, setSavedVersion] = useFlash<number>();
 
   if (settings.isPending) return <Spinner />;
   if (settings.isError)

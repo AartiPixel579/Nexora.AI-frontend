@@ -13,6 +13,7 @@ import { PAGE_SIZE, type KnowledgeSourceStatus, type KnowledgeSourceType } from 
 import { errorMessage } from "@/lib/errors";
 import { isMoving, useSources } from "@/lib/knowledge";
 import { usePermissions } from "@/lib/roles";
+import { useFlash } from "@/lib/use-flash";
 
 export default function KnowledgePage() {
   const can = usePermissions();
@@ -37,7 +38,7 @@ function Knowledge({ canEdit, canReview, canReviewCandidates }: KnowledgeProps) 
   const statusId = useId();
   const typeId = useId();
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<string | null>(null);
+  const [added, setAdded] = useFlash<string>();
   const sources = useSources({ page, status: status || undefined, type: type || undefined });
   const moving = sources.data?.items.some(isMoving) ?? false;
 

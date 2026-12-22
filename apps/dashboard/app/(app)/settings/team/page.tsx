@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { usePermissions } from "@/lib/roles";
 import { ROLES, useTeam } from "@/lib/team";
+import { useFlash } from "@/lib/use-flash";
 
 export default function TeamPage() {
   const can = usePermissions();
@@ -24,7 +25,7 @@ function Team() {
   const [page, setPage] = useState(1);
   const [showDeactivated, setShowDeactivated] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<string | null>(null);
+  const [added, setAdded] = useFlash<string>();
   const team = useTeam({ page, showDeactivated });
 
   return (

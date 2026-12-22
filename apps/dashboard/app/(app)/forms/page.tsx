@@ -20,6 +20,7 @@ import {
   type TemplateFilter,
 } from "@/lib/forms";
 import { usePermissions } from "@/lib/roles";
+import { useFlash } from "@/lib/use-flash";
 
 /** What the page shows: the list, a new template, or one template (by id). */
 type View = { kind: "list" } | { kind: "new" } | { kind: "open"; id: string };
@@ -37,7 +38,7 @@ function Forms({ canManage }: { canManage: boolean }) {
   const [view, setView] = useState<View>({ kind: "list" });
   const [filter, setFilter] = useState<TemplateFilter>("active");
   const [page, setPage] = useState(1);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useFlash<string>();
   const templates = useTemplates(filter, page);
   const opened = useTemplate(view.kind === "open" ? view.id : null);
 
