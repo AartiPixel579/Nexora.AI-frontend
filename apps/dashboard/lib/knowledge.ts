@@ -15,11 +15,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   PAGE_SIZE,
   api,
+  type Actor,
   type KnowledgeSource,
   type KnowledgeSourceStatus,
   type KnowledgeSourceType,
 } from "./api";
 import { ApiError, unwrap } from "./errors";
+import { formatDate } from "./format";
+import { roleLabel } from "./team";
 import { putToStorage } from "./upload";
 
 export const SOURCES_KEY = ["knowledge-sources"] as const;
@@ -220,6 +223,103 @@ export function useDeleteSource() {
   return useMutation({
     mutationFn: async (id: string) =>
       unwrap(await api.DELETE("/v1/knowledge-sources/{id}", { params: { path: { id } } })),
+    onSettled: refresh, // also after an error (e.g. 409): show the current state
+  });
+}
+
+// ---------------------------------------------------------------------
+// Versions: acknowledgement and history (backend decision 0026)
+// ---------------------------------------------------------------------
+
+/** "Aarti (Knowledge editor)": the name and the role they had at that moment. */
+export function actorText(actor: Actor | null | undefined): string | null {
+  if (!actor?.name) return null;
+  return actor.role ? `${actor.name} (${roleLabel(actor.role)})` : actor.name;
+}
+
+type Acknowledged = {
+  added_by: Actor | null;
+  added_at: string | null;
+  review: "approved" | "rejected" | null;
+  reviewed_by: Actor | null;
+  reviewed_at: string | null;
+};
+
+/**
+ * "Added 22 Dec 2026, 11:32 by Aarti (Knowledge editor) · Approved 22 Dec 2026, 11:40 by
+ * Aarti Goyal (Owner)". Parts that are not known are left out.
+ */
+export function acknowledgementText(item: Acknowledged): string {
+  const parts: string[] = [];
+  const adder = actorText(item.added_by);
+  if (item.added_at) parts.push(`Added ${formatDate(item.added_at)}${adder ? ` by ${adder}` : ""}`);
+  if (item.review) {
+    const verb = item.review === "approved" ? "Approved" : "Rejected";
+    const when = item.reviewed_at ? ` ${formatDate(item.reviewed_at)}` : "";
+    const reviewer = actorText(item.reviewed_by);
+    parts.push(`${verb}${when}${reviewer ? ` by ${reviewer}` : ""}`);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * The newest version's acknowledgement for the list. Sources from before version records
+ * have null fields: then the older created_by / approved_by are shown (no role known).
+ */
+export function sourceAcknowledgement(source: KnowledgeSource): string {
+  if (source.version_added_at) {
+    return acknowledgementText({
+      added_by: source.version_added_by,
+      added_at: source.version_added_at,
+      review: source.version_review,
+      reviewed_by: source.version_reviewed_by,
+      reviewed_at: source.version_reviewed_at,
+    });
+  }
+  const parts = [
+    `Added ${formatDate(source.created_at)}${source.created_by ? ` by ${source.created_by.name}` : ""}`,
+  ];
+  if (source.approved_by) {
+    parts.push(
+      `Approved${source.approved_at ? ` ${formatDate(source.approved_at)}` : ""} by ${source.approved_by.name}`,
+    );
+  }
+  return parts.join(" · ");
+}
+
+/** Websites and documents have versions; learned answers do not. */
+export function hasHistory(source: KnowledgeSource): boolean {
+  return source.type !== "learned_answer" && source.status !== "deleting";
+}
+
+/** "Use this version" is possible in the same statuses as a new version. */
+export const canRestore = canHaveNewVersion;
+
+export const versionsKey = (id: string) => [...SOURCES_KEY, id, "versions"] as const;
+
+export function useSourceVersions(id: string, page: number) {
+  return useQuery({
+    queryKey: [...versionsKey(id), page],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/knowledge-sources/{id}/versions", {
+          params: { path: { id }, query: { page, page_size: PAGE_SIZE } },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Use an older version again: a NEW version that waits for approval (decision 0026). */
+export function useRestoreVersion() {
+  const refresh = useRefreshSources(); // also refreshes the history (its key starts the same)
+  return useMutation({
+    mutationFn: async ({ id, version }: { id: string; version: number }) =>
+      unwrap(
+        await api.POST("/v1/knowledge-sources/{id}/versions/{version}/restore", {
+          params: { path: { id, version } },
+        }),
+      ),
     onSettled: refresh, // also after an error (e.g. 409): show the current state
   });
 }

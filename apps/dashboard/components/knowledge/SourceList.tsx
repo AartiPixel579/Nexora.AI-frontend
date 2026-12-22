@@ -8,13 +8,15 @@ import { useId, useRef, useState } from "react";
 
 import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import {
   DOCUMENT_TYPES,
   canHaveNewVersion,
   checkDocumentFile,
+  hasHistory,
   pageProgress,
   pagesText,
+  sourceAcknowledgement,
   useApproveSource,
   useDeleteSource,
   useNewVersion,
@@ -24,6 +26,7 @@ import {
 
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button, FormMessage, TextField } from "../ui";
+import { SourceHistory } from "./SourceHistory";
 import { SourcePreview } from "./SourcePreview";
 import { StatusBadge } from "./StatusBadge";
 
@@ -48,6 +51,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<KnowledgeSource | null>(null);
+  const [historyOf, setHistoryOf] = useState<KnowledgeSource | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const approve = useApproveSource();
   const reject = useRejectSource();
@@ -105,6 +109,11 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                   {!busy ? (
                     <Button variant="secondary" onClick={() => setPreviewing(source)}>
                       Preview
+                    </Button>
+                  ) : null}
+                  {hasHistory(source) ? (
+                    <Button variant="secondary" onClick={() => setHistoryOf(source)}>
+                      History
                     </Button>
                   ) : null}
                   {canReview && source.status === "pending" ? (
@@ -183,10 +192,8 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                   ? ` (the chatbot still answers from version ${source.active_version} until this one is ready)`
                   : ""}
                 {source.chunk_count !== null ? ` · ${source.chunk_count} pieces` : ""}
-                {` · Added ${formatDate(source.created_at)}`}
-                {source.created_by ? ` by ${source.created_by.name}` : ""}
-                {source.approved_by ? ` · Approved by ${source.approved_by.name}` : ""}
               </p>
+              <p className="text-xs text-slate-600">{sourceAcknowledgement(source)}</p>
               <PageProgress source={source} />
               {source.status === "failed" && source.status_detail ? (
                 <p className="text-sm text-red-700">Why it failed: {source.status_detail}</p>
@@ -205,6 +212,15 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
 
       {previewing ? (
         <SourcePreview source={previewing} onClose={() => setPreviewing(null)} />
+      ) : null}
+
+      {historyOf ? (
+        <SourceHistory
+          source={historyOf}
+          canEdit={canEdit}
+          onRestored={(text) => setMessage({ kind: "success", text })}
+          onClose={() => setHistoryOf(null)}
+        />
       ) : null}
 
       {pending ? (

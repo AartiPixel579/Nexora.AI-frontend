@@ -114,6 +114,11 @@ export function prettyJson(text: string): string {
   }
 }
 
-export async function loadPreview(id: string) {
-  return unwrap(await api.GET("/v1/knowledge-sources/{id}/preview", { params: { path: { id } } }));
+/** What a source contains; `version` shows an older version (default: the newest). */
+export async function loadPreview(id: string, version?: number) {
+  return unwrap(
+    await api.GET("/v1/knowledge-sources/{id}/preview", {
+      params: { path: { id }, query: version === undefined ? {} : { version } },
+    }),
+  );
 }

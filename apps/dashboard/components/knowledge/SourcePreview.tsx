@@ -27,9 +27,12 @@ import { Button, FormMessage, Spinner } from "../ui";
 
 export function SourcePreview({
   source,
+  version,
   onClose,
 }: {
-  source: KnowledgeSource;
+  source: Pick<KnowledgeSource, "id" | "name">;
+  /** An older version (from the History); the newest when left out */
+  version?: number;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -52,14 +55,14 @@ export function SourcePreview({
 
   useEffect(() => {
     let active = true;
-    loadPreview(source.id).then(
+    loadPreview(source.id, version).then(
       (body) => active && setPreview(body),
       (caught: unknown) => active && setError(errorMessage(caught)),
     );
     return () => {
       active = false;
     };
-  }, [source.id]);
+  }, [source.id, version]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
@@ -72,6 +75,7 @@ export function SourcePreview({
         <div className="flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold break-all">
             {source.name}
+            {version !== undefined ? ` · version ${version}` : ""}
           </h2>
           <Button ref={closeRef} variant="secondary" onClick={onClose}>
             Close
@@ -80,14 +84,24 @@ export function SourcePreview({
         <div className="min-h-0 flex-1 overflow-auto">
           {error ? <FormMessage kind="error">{error}</FormMessage> : null}
           {!preview && !error ? <Spinner /> : null}
-          {preview ? <PreviewBody preview={preview} sourceId={source.id} /> : null}
+          {preview ? (
+            <PreviewBody preview={preview} sourceId={source.id} version={version} />
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
 
-function PreviewBody({ preview, sourceId }: { preview: Preview; sourceId: string }) {
+function PreviewBody({
+  preview,
+  sourceId,
+  version,
+}: {
+  preview: Preview;
+  sourceId: string;
+  version?: number;
+}) {
   if (preview.type === "url" && preview.website_url) {
     return (
       <p className="text-sm">
@@ -121,6 +135,7 @@ function PreviewBody({ preview, sourceId }: { preview: Preview; sourceId: string
     return (
       <FileView
         sourceId={sourceId}
+        version={version}
         url={preview.file_url}
         name={preview.file_name}
         viewer={viewerFor(preview.content_type, preview.file_name, preview.size_bytes)}
@@ -140,12 +155,14 @@ type Loaded =
 
 function FileView({
   sourceId,
+  version,
   url,
   name,
   viewer,
   size,
 }: {
   sourceId: string;
+  version?: number;
   url: string;
   name: string | null;
   viewer: Viewer;
@@ -162,7 +179,7 @@ function FileView({
     setDownloading(true);
     setDownloadError(null);
     try {
-      const fresh = await loadPreview(id);
+      const fresh = await loadPreview(id, version);
       if (fresh.file_url) window.location.assign(fresh.file_url); // the storage sends it as a download
     } catch (caught) {
       setDownloadError(errorMessage(caught));

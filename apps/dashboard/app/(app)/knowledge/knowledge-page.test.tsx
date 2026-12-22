@@ -481,12 +481,12 @@ describe("Knowledge page", () => {
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("listitem", { name: "Help centre" });
-    // the only action: look at it (Preview); the website address opens in a new tab
+    // the only actions: look at it (Preview, History); the website address opens in a new tab
     expect(
       within(row)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Preview"]);
+    ).toEqual(["Preview", "History"]);
     expect(within(row).getByRole("link", { name: "https://www.acme.com/help" })).toHaveAttribute(
       "target",
       "_blank",
