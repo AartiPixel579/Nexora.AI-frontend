@@ -10,6 +10,8 @@ import { useAuth } from "./auth";
 const RULES = {
   /** Change branding and settings (PATCH /v1/tenant/settings) */
   editSettings: ["owner", "admin"],
+  /** Website reading limits: crawl depth and pages (tenant settings `crawl`, decision 0025) */
+  editWebsiteReading: ["owner"],
   /** API keys: list, create, rename, rotate, revoke (/v1/api-keys) */
   manageApiKeys: ["owner", "admin"],
   /** See knowledge sources */

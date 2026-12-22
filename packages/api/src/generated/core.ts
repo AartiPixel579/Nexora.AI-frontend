@@ -302,7 +302,10 @@ export interface paths {
          * Change settings (creates a new version)
          * @description Roles: owner, admin. Every change creates a new version. `expected_version` must be
          *     the current version, otherwise `409 conflict` (stops two admins overwriting each
-         *     other). Objects (`colors`, `enabled_features`) are replaced as a whole.
+         *     other). Objects (`colors`, `enabled_features`, `crawl`) are replaced as a whole.
+         *     **`crawl` (website reading limits) only the owner** may change (decision 0025): an
+         *     admin's request that contains `crawl` is refused with `403 permission_denied` and
+         *     nothing is saved; without `crawl` it works as before.
          */
         patch: operations["tenant_settings_update"];
         trace?: never;
@@ -386,7 +389,9 @@ export interface paths {
         /**
          * Go back to an old version (creates a new version that copies it)
          * @description Roles: owner, admin. History is never rewritten: a new version is created with
-         *     `restored_from = version`.
+         *     `restored_from = version`. **`crawl` is restored only when the owner rolls back**
+         *     (decision 0025): an admin's rollback copies everything else and keeps the current
+         *     `crawl`.
          */
         post: operations["tenant_settings_rollback"];
         delete?: never;
@@ -1347,12 +1352,15 @@ export interface components {
             learning: boolean;
         };
         /**
-         * @description Limits for crawling the client's website sources (B14). New tenants get the defaults.
-         *     The maximum values are our platform limits (later they may depend on the plan).
+         * @description Limits for reading the client's website sources (B14, decision 0025). New tenants get
+         *     the defaults. Set by the owner (Branding, "Website reading"); a change applies to the
+         *     next crawl ("Read website again"). Values saved before 0025 were moved into these
+         *     ranges (depth 1 -> 2, above 10 -> 10).
          */
         CrawlSettings: {
             /**
-             * @description Most pages fetched in one crawl of one source.
+             * @description Most pages fetched in one crawl of one source. PDF and DOCX files of the same
+             *     website count as one page each.
              * @default 200
              */
             max_pages: number;
@@ -1361,6 +1369,17 @@ export interface components {
              * @default 10
              */
             max_depth: number;
+        };
+        /**
+         * @description What the ingestion worker gets for a url source: the tenant's crawl settings plus
+         *     the plan's limit for files on the website (decision 0025, USAGE_PLANS).
+         */
+        InternalCrawlLimits: components["schemas"]["CrawlSettings"] & {
+            /**
+             * @description Most pages read from each PDF or DOCX file found on the website (the tenant's
+             *     plan; an unknown plan gets the free value). Longer files are read up to here.
+             */
+            website_file_pages: number;
         };
         TenantSettings: {
             version: number;
@@ -1588,8 +1607,11 @@ export interface components {
             download_url: string | null;
             /** @description learned_answer sources only. */
             content: components["schemas"]["LearnedAnswerContent"] | null;
-            /** @description url sources only; the tenant's current crawl limits. */
-            crawl: components["schemas"]["CrawlSettings"] | null;
+            /**
+             * @description url sources only; the tenant's current crawl limits and the plan's
+             *     website_file_pages (decision 0025).
+             */
+            crawl: components["schemas"]["InternalCrawlLimits"] | null;
         };
         SourceStatusUpdate: {
             /** @description The version this update is about; must be the current version. */
