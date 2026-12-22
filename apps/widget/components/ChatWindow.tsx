@@ -19,6 +19,7 @@ import {
   type Conversation,
   type WidgetConfig,
 } from "@/lib/chat";
+import { withLinks } from "@/lib/links";
 
 type Props = { publishableKey: string; embedded?: boolean };
 
@@ -243,7 +244,8 @@ function Bubble({
         }`}
         style={mine ? { backgroundColor: color } : undefined}
       >
-        {content}
+        {/* The chatbot's answers can hold links (0025); the visitor's own text stays plain */}
+        {mine ? content : withLinks(content)}
       </p>
     </div>
   );

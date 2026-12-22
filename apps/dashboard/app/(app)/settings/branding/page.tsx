@@ -4,15 +4,18 @@
 
 import { BrandingForm } from "@/components/branding/BrandingForm";
 import { BrandingHistory } from "@/components/branding/BrandingHistory";
+import { WebsiteReadingForm } from "@/components/branding/WebsiteReadingForm";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { useTenantSettings } from "@/lib/settings";
+import { usePermissions } from "@/lib/roles";
 import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 import { useFlash } from "@/lib/use-flash";
 
 export default function BrandingSettingsPage() {
   const settings = useTenantSettings();
   const canEdit = useCanEditSettings();
+  const can = usePermissions();
   const [savedVersion, setSavedVersion] = useFlash<number>();
   const [restored, setRestored] = useFlash<string>();
 
@@ -38,6 +41,15 @@ export default function BrandingSettingsPage() {
           settings={settings.data}
           canEdit={canEdit}
           sections={["branding", "languages"]}
+          onSaved={(saved) => setSavedVersion(saved.version)}
+          onReload={() => void settings.refetch()}
+        />
+      </Card>
+      <Card>
+        <WebsiteReadingForm
+          key={`reading-${settings.data.version}`}
+          settings={settings.data}
+          canEdit={can("editWebsiteReading")}
           onSaved={(saved) => setSavedVersion(saved.version)}
           onReload={() => void settings.refetch()}
         />

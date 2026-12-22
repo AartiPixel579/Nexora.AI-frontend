@@ -11,6 +11,8 @@ describe("roleCan (same rules as the backend)", () => {
     ["agent", false, false, false, false, false, false, false],
   ] as const)("%s", (role, keys, view, edit, review, candidates, analytics, forms) => {
     expect(roleCan(role, "manageApiKeys")).toBe(keys);
+    // website reading limits (crawl, 0025): the owner only
+    expect(roleCan(role, "editWebsiteReading")).toBe(role === "owner");
     expect(roleCan(role, "viewSources")).toBe(view);
     expect(roleCan(role, "editSources")).toBe(edit);
     expect(roleCan(role, "reviewSources")).toBe(review);
