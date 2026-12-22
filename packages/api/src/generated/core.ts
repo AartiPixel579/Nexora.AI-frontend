@@ -302,7 +302,10 @@ export interface paths {
          * Change settings (creates a new version)
          * @description Roles: owner, admin. Every change creates a new version. `expected_version` must be
          *     the current version, otherwise `409 conflict` (stops two admins overwriting each
-         *     other). Objects (`colors`, `enabled_features`) are replaced as a whole.
+         *     other). Objects (`colors`, `enabled_features`, `crawl`) are replaced as a whole.
+         *     **`crawl` (website reading limits) only the owner** may change (decision 0025): an
+         *     admin's request that contains `crawl` is refused with `403 permission_denied` and
+         *     nothing is saved; without `crawl` it works as before.
          */
         patch: operations["tenant_settings_update"];
         trace?: never;
@@ -386,7 +389,9 @@ export interface paths {
         /**
          * Go back to an old version (creates a new version that copies it)
          * @description Roles: owner, admin. History is never rewritten: a new version is created with
-         *     `restored_from = version`.
+         *     `restored_from = version`. **`crawl` is restored only when the owner rolls back**
+         *     (decision 0025): an admin's rollback copies everything else and keeps the current
+         *     `crawl`.
          */
         post: operations["tenant_settings_rollback"];
         delete?: never;
@@ -566,10 +571,70 @@ export interface paths {
          *     images); other types can be downloaded with it. For a website: its
          *     address. For a learned answer: its question and answer. Written to the audit log
          *     (`knowledge_source.previewed`). `409 conflict` while the source is being deleted.
+         *     `?version=N` shows an older version (its own file, address or answer); `404` if the
+         *     source never had that version recorded.
          */
         get: operations["knowledge_sources_preview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-sources/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Every version of a source, newest first, with its acknowledgement
+         * @description Roles: owner, admin, knowledge_editor, viewer. Who added and who approved or rejected
+         *     each version, with the name and role they had at that moment, and when. Versions from
+         *     before records were kept are not listed, except the newest one (recorded on first use,
+         *     without roles).
+         */
+        get: operations["knowledge_sources_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-sources/{id}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description A version number of the knowledge source. */
+                version: components["parameters"]["SourceVersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use an older version again (as a new version that waits for approval)
+         * @description Roles: owner, admin, knowledge_editor. The older version's file (or address) becomes a
+         *     NEW version (`restored_from` = that version) with status `pending`: an owner or admin
+         *     must approve it again, like any new upload. The chatbot keeps answering from the
+         *     version it uses now until the new one is ready. Written to the audit log
+         *     (`knowledge_source.version_restored`).
+         *     `409 conflict`: a learned answer; the source is not partially ready, ready, failed or
+         *     rejected; it is already the newest version; or that version's file is no longer stored.
+         *     `404`: the source never had that version recorded.
+         */
+        post: operations["knowledge_sources_version_restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1347,12 +1412,15 @@ export interface components {
             learning: boolean;
         };
         /**
-         * @description Limits for crawling the client's website sources (B14). New tenants get the defaults.
-         *     The maximum values are our platform limits (later they may depend on the plan).
+         * @description Limits for reading the client's website sources (B14, decision 0025). New tenants get
+         *     the defaults. Set by the owner (Branding, "Website reading"); a change applies to the
+         *     next crawl ("Read website again"). Values saved before 0025 were moved into these
+         *     ranges (depth 1 -> 2, above 10 -> 10).
          */
         CrawlSettings: {
             /**
-             * @description Most pages fetched in one crawl of one source.
+             * @description Most pages fetched in one crawl of one source. PDF and DOCX files of the same
+             *     website count as one page each.
              * @default 200
              */
             max_pages: number;
@@ -1361,6 +1429,17 @@ export interface components {
              * @default 10
              */
             max_depth: number;
+        };
+        /**
+         * @description What the ingestion worker gets for a url source: the tenant's crawl settings plus
+         *     the plan's limit for files on the website (decision 0025, USAGE_PLANS).
+         */
+        InternalCrawlLimits: components["schemas"]["CrawlSettings"] & {
+            /**
+             * @description Most pages read from each PDF or DOCX file found on the website (the tenant's
+             *     plan; an unknown plan gets the free value). Longer files are read up to here.
+             */
+            website_file_pages: number;
         };
         TenantSettings: {
             version: number;
@@ -1501,6 +1580,23 @@ export interface components {
             rejected_reason: string | null;
             /** Format: date-time */
             last_ingested_at: string | null;
+            /**
+             * @description Who added the NEWEST version, with the name and role they had at that moment (the
+             *     acknowledgement in the dashboard). null when the source has no version record yet
+             *     (sources from before records were kept: use created_by / approved_by then).
+             */
+            version_added_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            version_added_at: string | null;
+            /**
+             * @description Whether the newest version was approved or rejected; null while it waits.
+             * @enum {string|null}
+             */
+            version_review: "approved" | "rejected" | null;
+            /** @description Who approved or rejected the newest version, with their role at that moment. */
+            version_reviewed_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            version_reviewed_at: string | null;
         };
         KnowledgeSourceList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["KnowledgeSource"][];
@@ -1548,6 +1644,50 @@ export interface components {
         RejectRequest: {
             reason: string;
         };
+        /**
+         * @description Who did something, as they were at that moment (names and roles are copied when it
+         *     happens, so they stay true after a rename, a role change or a deactivation).
+         */
+        Actor: {
+            /**
+             * Format: uuid
+             * @description null for a company's API key or the system.
+             */
+            id: string | null;
+            /** @description The person's name then, "API key" or "System"; null if not recorded. */
+            name: string | null;
+            /**
+             * @description The person's role then; null for an API key, the system, or versions from before
+             *     roles were recorded.
+             */
+            role: components["schemas"]["Role"] | null;
+        };
+        SourceVersion: {
+            version: number;
+            /** @description The newest version (the one being reviewed, read or used). */
+            is_newest: boolean;
+            /** @description The version the chatbot answers from right now. */
+            is_active: boolean;
+            /** @description Set when this version was made by "Use this version" from an older one. */
+            restored_from: number | null;
+            /** Format: uri */
+            url: string | null;
+            file_name: string | null;
+            content_type: string | null;
+            size_bytes: number | null;
+            added_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            added_at: string;
+            /** @enum {string|null} */
+            review: "approved" | "rejected" | null;
+            reviewed_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            reviewed_at: string | null;
+            rejected_reason: string | null;
+        };
+        SourceVersionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SourceVersion"][];
+        };
         SourcePreview: {
             /** @enum {string} */
             type: "file" | "url" | "learned_answer";
@@ -1588,8 +1728,11 @@ export interface components {
             download_url: string | null;
             /** @description learned_answer sources only. */
             content: components["schemas"]["LearnedAnswerContent"] | null;
-            /** @description url sources only; the tenant's current crawl limits. */
-            crawl: components["schemas"]["CrawlSettings"] | null;
+            /**
+             * @description url sources only; the tenant's current crawl limits and the plan's
+             *     website_file_pages (decision 0025).
+             */
+            crawl: components["schemas"]["InternalCrawlLimits"] | null;
         };
         SourceStatusUpdate: {
             /** @description The version this update is about; must be the current version. */
@@ -1960,6 +2103,8 @@ export interface components {
         PageSize: number;
         /** @description The resource's UUID. */
         Id: string;
+        /** @description A version number of the knowledge source. */
+        SourceVersionNumber: number;
         /** @description Settings version number. */
         Version: number;
     };
@@ -2808,7 +2953,10 @@ export interface operations {
     };
     knowledge_sources_preview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description An older version (default: the newest). */
+                version?: number;
+            };
             header?: never;
             path: {
                 /** @description The resource's UUID. */
@@ -2825,6 +2973,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcePreview"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    knowledge_sources_versions: {
+        parameters: {
+            query?: {
+                /** @description Page number, starting at 1. */
+                page?: components["parameters"]["Page"];
+                /** @description Items per page. */
+                page_size?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceVersionList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    knowledge_sources_version_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description A version number of the knowledge source. */
+                version: components["parameters"]["SourceVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, with its new version waiting for approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeSource"];
                 };
             };
             401: components["responses"]["NotAuthenticated"];
