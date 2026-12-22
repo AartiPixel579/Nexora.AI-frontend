@@ -3,6 +3,7 @@
 /** Settings > Branding (F02): change the branding and languages at any time. */
 
 import { BrandingForm } from "@/components/branding/BrandingForm";
+import { BrandingHistory } from "@/components/branding/BrandingHistory";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { useTenantSettings } from "@/lib/settings";
@@ -13,6 +14,7 @@ export default function BrandingSettingsPage() {
   const settings = useTenantSettings();
   const canEdit = useCanEditSettings();
   const [savedVersion, setSavedVersion] = useFlash<number>();
+  const [restored, setRestored] = useFlash<string>();
 
   if (settings.isPending) return <Spinner />;
   if (settings.isError)
@@ -29,6 +31,7 @@ export default function BrandingSettingsPage() {
       {savedVersion === settings.data.version ? (
         <FormMessage kind="success">Saved (version {savedVersion}).</FormMessage>
       ) : null}
+      {restored ? <FormMessage kind="success">{restored}</FormMessage> : null}
       <Card>
         <BrandingForm
           key={settings.data.version}
@@ -39,6 +42,14 @@ export default function BrandingSettingsPage() {
           onReload={() => void settings.refetch()}
         />
       </Card>
+      {canEdit ? (
+        <BrandingHistory
+          currentVersion={settings.data.version}
+          onRestored={(from, saved) =>
+            setRestored(`Version ${from} is in use again (saved as version ${saved.version}).`)
+          }
+        />
+      ) : null}
     </>
   );
 }
