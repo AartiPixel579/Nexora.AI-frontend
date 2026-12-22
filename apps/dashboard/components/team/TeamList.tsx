@@ -15,6 +15,7 @@ import {
   useChangeRole,
   useDeactivate,
 } from "@/lib/team";
+import { useFlash } from "@/lib/use-flash";
 
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button, FormMessage } from "../ui";
@@ -22,7 +23,7 @@ import { Button, FormMessage } from "../ui";
 export function TeamList({ users }: { users: User[] }) {
   const { user: me } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useFlash<string>();
   const [leaving, setLeaving] = useState<User | null>(null);
   const changeRole = useChangeRole();
   const deactivate = useDeactivate();
