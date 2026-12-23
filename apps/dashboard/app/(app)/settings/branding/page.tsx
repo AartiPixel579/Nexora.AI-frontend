@@ -57,9 +57,7 @@ export default function BrandingSettingsPage() {
       {canEdit ? (
         <BrandingHistory
           currentVersion={settings.data.version}
-          onRestored={(from, saved) =>
-            setRestored(`Version ${from} is in use again (saved as version ${saved.version}).`)
-          }
+          onRestored={(from) => setRestored(`Version ${from} is live again.`)}
         />
       ) : null}
     </>

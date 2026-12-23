@@ -59,8 +59,8 @@ export function useSettingsVersion(version: number | null) {
 }
 
 /**
- * Go back to an old version. History is never rewritten: the backend saves a NEW version that
- * copies the old one (restored_from = the old number).
+ * Make a version live again (older or newer). Only the live marker moves: no version is added
+ * or deleted (backend decision 0011 update).
  */
 export function useRollbackSettings() {
   const queryClient = useQueryClient();
@@ -69,7 +69,6 @@ export function useRollbackSettings() {
       unwrap(
         await api.POST("/v1/tenant/settings/versions/{version}/rollback", {
           params: { path: { version } },
-          body: { change_note: `Back to version ${version}` },
         }),
       ),
     onSuccess: (saved: TenantSettings) => {

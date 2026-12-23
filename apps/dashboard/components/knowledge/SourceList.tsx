@@ -2,7 +2,9 @@
 
 /**
  * Knowledge sources with their status and the actions each role may take (F03):
- * approve / reject (owner, admin), rename, new version, delete (also knowledge editors).
+ * approve / reject (owner, admin), rename, new version, ask to delete with a reason (also
+ * knowledge editors). Requests (delete, make an older version live) wait for an owner or admin,
+ * who see the reason and approve or reject (decision 0027). Deleted sources stay listed.
  */
 import { useId, useRef, useState } from "react";
 
@@ -14,12 +16,18 @@ import {
   canHaveNewVersion,
   checkDocumentFile,
   hasHistory,
+  isRemoved,
   pageProgress,
   pagesText,
+  requestText,
+  requestWhat,
   sourceAcknowledgement,
+  waitingRequest,
+  useApproveRequest,
   useApproveSource,
-  useDeleteSource,
+  useAskChange,
   useNewVersion,
+  useRejectRequest,
   useRejectSource,
   useUpdateSource,
 } from "@/lib/knowledge";
@@ -44,7 +52,26 @@ type Props = {
 type Pending =
   | { action: "reject"; source: KnowledgeSource }
   | { action: "delete"; source: KnowledgeSource }
-  | { action: "recrawl"; source: KnowledgeSource };
+  | { action: "recrawl"; source: KnowledgeSource }
+  | { action: "rejectRequest"; source: KnowledgeSource; requestId: string };
+
+const TITLES = {
+  reject: (name: string) => `Reject "${name}"?`,
+  delete: (name: string) => `Ask to delete "${name}"?`,
+  recrawl: (name: string) => `Read "${name}" again?`,
+  rejectRequest: () => "Reject this request?",
+} as const;
+const CONFIRM_LABELS = {
+  reject: "Reject",
+  delete: "Send request",
+  recrawl: "Read again",
+  rejectRequest: "Reject request",
+} as const;
+const REASON_LABELS = {
+  reject: "Reason (shown in the list)",
+  delete: "Why should it be deleted? (shown to the approver)",
+  rejectRequest: "Why? (shown in the list)",
+} as const;
 
 export function SourceList({ sources, canEdit, canReview }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -55,14 +82,19 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const approve = useApproveSource();
   const reject = useRejectSource();
-  const remove = useDeleteSource();
+  const ask = useAskChange();
+  const approveRequest = useApproveRequest();
+  const rejectRequest = useRejectRequest();
   const newVersion = useNewVersion();
 
-  async function act(work: () => Promise<unknown>, success: string) {
+  async function act<T>(work: () => Promise<T>, success: string | ((result: T) => string)) {
     setMessage(null);
     try {
-      await work();
-      setMessage({ kind: "success", text: success });
+      const result = await work();
+      setMessage({
+        kind: "success",
+        text: typeof success === "string" ? success : success(result),
+      });
     } catch (caught) {
       setMessage({ kind: "error", text: errorMessage(caught, { conflict: SOURCE_CONFLICT }) });
     }
@@ -77,11 +109,24 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
         `"${source.name}" was rejected.`,
       );
     } else if (action === "delete") {
-      await act(() => remove.mutateAsync(source.id), `"${source.name}" is being deleted.`);
+      await act(
+        () => ask.mutateAsync({ id: source.id, kind: "delete", reason: reason.trim() }),
+        `Request sent: delete "${source.name}". An owner or admin must approve it.`,
+      );
+    } else if (action === "rejectRequest") {
+      await act(
+        () =>
+          rejectRequest.mutateAsync({
+            id: source.id,
+            requestId: pending.requestId,
+            reason: reason.trim(),
+          }),
+        `The request for "${source.name}" was rejected. Nothing changed.`,
+      );
     } else {
       await act(
         () => newVersion.mutateAsync({ id: source.id }),
-        `"${source.name}" will be read again after approval (version ${source.version + 1}).`,
+        (saved) => `"${source.name}" will be read again after approval (version ${saved.version}).`,
       );
     }
     setPending(null);
@@ -98,7 +143,9 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
       <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
         {sources.map((source) => {
           const editable = canEdit && source.type !== "learned_answer";
-          const busy = source.status === "deleting";
+          const busy = isRemoved(source);
+          const waiting = waitingRequest(source);
+          const requestLine = requestText(source);
           return (
             <li key={source.id} aria-label={source.name} className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -161,7 +208,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                       </Button>
                     )
                   ) : null}
-                  {canEdit && !busy ? (
+                  {canEdit && !busy && !waiting ? (
                     <Button
                       variant="danger"
                       onClick={() => setPending({ action: "delete", source })}
@@ -201,6 +248,44 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
               {source.status === "rejected" && source.rejected_reason ? (
                 <p className="text-sm text-slate-700">Rejected because: {source.rejected_reason}</p>
               ) : null}
+              {requestLine ? (
+                <div
+                  className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm ${
+                    waiting ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  <p className="min-w-0 flex-1">{requestLine}</p>
+                  {waiting && canReview ? (
+                    <>
+                      <Button
+                        onClick={() =>
+                          void act(
+                            () =>
+                              approveRequest.mutateAsync({
+                                id: source.id,
+                                requestId: waiting.id,
+                              }),
+                            waiting.kind === "delete"
+                              ? `"${source.name}" is being deleted.`
+                              : `Version ${waiting.version} of "${source.name}" is being read again. The chatbot switches to it when it is ready.`,
+                          )
+                        }
+                        disabled={approveRequest.isPending}
+                      >
+                        Approve request
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setPending({ action: "rejectRequest", source, requestId: waiting.id })
+                        }
+                      >
+                        Reject request
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
 
               {editing === source.id ? (
                 <EditSourceForm source={source} onDone={() => setEditing(null)} />
@@ -218,34 +303,24 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
         <SourceHistory
           source={historyOf}
           canEdit={canEdit}
-          onRestored={(text) => setMessage({ kind: "success", text })}
+          onAsked={(text) => setMessage({ kind: "success", text })}
           onClose={() => setHistoryOf(null)}
         />
       ) : null}
 
       {pending ? (
         <ConfirmDialog
-          title={
-            pending.action === "reject"
-              ? `Reject "${pending.source.name}"?`
-              : pending.action === "delete"
-                ? `Delete "${pending.source.name}"?`
-                : `Read "${pending.source.name}" again?`
-          }
-          confirmLabel={
-            pending.action === "reject"
-              ? "Reject"
-              : pending.action === "delete"
-                ? "Delete source"
-                : "Read again"
-          }
+          title={TITLES[pending.action](pending.source.name)}
+          confirmLabel={CONFIRM_LABELS[pending.action]}
           danger={pending.action !== "recrawl"}
-          busy={reject.isPending || remove.isPending || newVersion.isPending}
-          confirmDisabled={pending.action === "reject" && !reason.trim()}
+          busy={
+            reject.isPending || ask.isPending || rejectRequest.isPending || newVersion.isPending
+          }
+          confirmDisabled={pending.action !== "recrawl" && !reason.trim()}
           extra={
-            pending.action === "reject" ? (
+            pending.action !== "recrawl" ? (
               <TextField
-                label="Reason (shown in the list)"
+                label={REASON_LABELS[pending.action]}
                 value={reason}
                 maxLength={500}
                 onChange={(event) => setReason(event.target.value)}
@@ -262,13 +337,22 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
             <p>The chatbot will not learn this source. You can upload a new version later.</p>
           ) : pending.action === "delete" ? (
             <p>
-              The chatbot <strong>stops using it</strong> and its content is removed. This cannot be
-              undone.
+              An owner or admin must approve this first and will see your reason. After approval the
+              chatbot <strong>stops using it</strong> and its content is removed; the source stays
+              in the list as &quot;Deleted&quot;.
+            </p>
+          ) : pending.action === "rejectRequest" ? (
+            <p>
+              Nothing changes. The person who asked
+              {pending.source.last_request
+                ? ` to ${requestWhat(pending.source.last_request)}`
+                : ""}{" "}
+              sees your reason in the list.
             </p>
           ) : (
             <p>
-              The website is crawled again as version {pending.source.version + 1}, after an owner
-              or admin approves it. The current version keeps answering until then.
+              The website is crawled again as a new version after an owner or admin approves it. The
+              current version keeps answering until then.
             </p>
           )}
         </ConfirmDialog>
@@ -333,8 +417,8 @@ function NewFileVersion({
     const problem = checkDocumentFile(file);
     if (problem) return onError(problem);
     try {
-      await newVersion.mutateAsync({ id: source.id, file });
-      onDone(`New version ${source.version + 1} of "${source.name}" is waiting for review.`);
+      const saved = await newVersion.mutateAsync({ id: source.id, file });
+      onDone(`New version ${saved.version} of "${source.name}" is waiting for review.`);
     } catch (caught) {
       const fields = caught instanceof ApiError ? Object.values(caught.fields) : [];
       onError(fields[0] ?? errorMessage(caught, { conflict: SOURCE_CONFLICT }));

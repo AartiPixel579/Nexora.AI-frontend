@@ -300,9 +300,9 @@ export interface paths {
         head?: never;
         /**
          * Change settings (creates a new version)
-         * @description Roles: owner, admin. Every change creates a new version. `expected_version` must be
-         *     the current version, otherwise `409 conflict` (stops two admins overwriting each
-         *     other). Objects (`colors`, `enabled_features`, `crawl`) are replaced as a whole.
+         * @description Roles: owner, admin. Every change creates a new version, built from the live version
+         *     and numbered after the newest; it becomes live. `expected_version` must be the live
+         *     version, otherwise `409 conflict` (stops two admins overwriting each other). Objects (`colors`, `enabled_features`, `crawl`) are replaced as a whole.
          *     **`crawl` (website reading limits) only the owner** may change (decision 0025): an
          *     admin's request that contains `crawl` is refused with `403 permission_denied` and
          *     nothing is saved; without `crawl` it works as before.
@@ -387,11 +387,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Go back to an old version (creates a new version that copies it)
-         * @description Roles: owner, admin. History is never rewritten: a new version is created with
-         *     `restored_from = version`. **`crawl` is restored only when the owner rolls back**
-         *     (decision 0025): an admin's rollback copies everything else and keeps the current
-         *     `crawl`.
+         * Make an older version live again (no new version)
+         * @description Roles: owner, admin. Only the live marker moves (decision 0011 update): no version is
+         *     added or deleted, and any version (older or newer) can be made live again. The
+         *     version's `crawl` limits come back with it (who may do that: to be decided).
+         *     Chat and the widget get it at once. `change_note` is ignored. Audit:
+         *     `tenant_settings.rolled_back` {to_version, from_version}.
          */
         post: operations["tenant_settings_rollback"];
         delete?: never;
@@ -506,14 +507,7 @@ export interface paths {
         get: operations["knowledge_sources_get"];
         put?: never;
         post?: never;
-        /**
-         * Delete a source (in the background)
-         * @description Roles: owner, admin, knowledge_editor. The status becomes `deleting`; the Celery task
-         *     `ingestion.delete_source` removes the files and chunks, then calls
-         *     `DELETE /internal/v1/knowledge-sources/{id}` so core removes the row.
-         *     Already `deleting` gives `409 conflict`.
-         */
-        delete: operations["knowledge_sources_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         /**
@@ -540,7 +534,7 @@ export interface paths {
          * Upload a new version of a file, or crawl a website again
          * @description Roles: owner, admin, knowledge_editor. Also a secret API key.
          *     Files need a new `object_key`; URLs need an empty body (crawl again).
-         *     The source goes back to `pending` with `version + 1` and must be approved again.
+         *     The source goes back to `pending` with the next version number (after the highest ever) and must be approved again.
          *     The previous version's chunks stay searchable until the new version is `ready`.
          *     Only allowed when the status is `partially_ready`, `ready`, `failed` or `rejected`
          *     (`409 conflict` otherwise). From `partially_ready` (decision 0015): the worker stops the
@@ -609,32 +603,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/knowledge-sources/{id}/versions/{version}/restore": {
+    "/v1/knowledge-sources/{id}/requests": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description The resource's UUID. */
                 id: components["parameters"]["Id"];
-                /** @description A version number of the knowledge source. */
-                version: components["parameters"]["SourceVersionNumber"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /**
-         * Use an older version again (as a new version that waits for approval)
-         * @description Roles: owner, admin, knowledge_editor. The older version's file (or address) becomes a
-         *     NEW version (`restored_from` = that version) with status `pending`: an owner or admin
-         *     must approve it again, like any new upload. The chatbot keeps answering from the
-         *     version it uses now until the new one is ready. Written to the audit log
-         *     (`knowledge_source.version_restored`).
-         *     `409 conflict`: a learned answer; the source is not partially ready, ready, failed or
-         *     rejected; it is already the newest version; or that version's file is no longer stored.
-         *     `404`: the source never had that version recorded.
+         * Ask for a change an owner or admin must approve (delete, make an older version live)
+         * @description Roles: owner, admin, knowledge_editor (who may ask and approve will be reviewed later).
+         *     Decision 0027. A reason is required; nothing changes until an owner or admin approves:
+         *     - `delete`: on approval the source becomes `deleting`, then `deleted` (it stays in the
+         *       list with this request).
+         *     - `restore` (with `version`): on approval the source goes back to that version (same
+         *       number, its own stored file or address) with status `approved` and is read again;
+         *       the chatbot answers from the live version until it is ready.
+         *     Written to the audit log (`knowledge_source.change_requested`).
+         *     `409 conflict`: another request is waiting; the source is deleted or being deleted;
+         *     restore only: a learned answer, the source is being processed (not partially ready,
+         *     ready, failed or rejected), the version is already live, or its file is no longer
+         *     stored. `404`: the source never had that version recorded.
          */
-        post: operations["knowledge_sources_version_restore"];
+        post: operations["knowledge_sources_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-sources/{id}/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description The request's UUID. */
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a waiting request (delete, or read the older version again)
+         * @description Roles: owner, admin. Audit: `knowledge_source.deleted` or
+         *     `knowledge_source.version_restored`. `409 conflict` if the request was already decided
+         *     or the source changed so that it cannot be done any more (e.g. the file is gone).
+         */
+        post: operations["knowledge_sources_request_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-sources/{id}/requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description The request's UUID. */
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a waiting request, with the reason (nothing changes)
+         * @description Roles: owner, admin. Audit: `knowledge_source.change_rejected`.
+         *     `409 conflict` if the request was already decided.
+         */
+        post: operations["knowledge_sources_request_reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -707,8 +756,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove the row after the worker deleted files and chunks
-         * @description Caller: ingestion-worker (`ingestion.delete_source`). Only for sources in status `deleting` (`409 conflict` otherwise).
+         * Mark the source deleted after the worker deleted files and chunks
+         * @description Caller: ingestion-worker (`ingestion.delete_source`). Only for sources in status
+         *     `deleting` (`409 conflict` otherwise). The row is kept with status `deleted` (decision
+         *     0027) so the dashboard shows who asked, why and who approved.
          */
         delete: operations["internal_knowledge_sources_delete"];
         options?: never;
@@ -1522,14 +1573,17 @@ export interface components {
         KnowledgeSourceType: "url" | "file" | "learned_answer";
         /**
          * @description pending -> approved (job queued) -> ingesting -> partially_ready -> ready | failed;
-         *     pending -> rejected; any -> deleting (then removed).
-         *     new-version: partially_ready | ready | failed | rejected -> pending (version + 1).
+         *     pending -> rejected; any -> deleting -> deleted (after an approved delete request,
+         *     decision 0027: the row stays, with its last_request saying who asked, why and who
+         *     approved; chunks and files are gone).
+         *     make an older version live (approved request): -> approved with that version's number.
+         *     new-version: partially_ready | ready | failed | rejected -> pending (next version number).
          *     partially_ready (decision 0015): at least one page is searchable while the rest is still
          *     being read; it always ends with ready (failed is only possible before partially_ready).
          *     ready can still have unreadable pages (pages_failed, named in status_detail).
          * @enum {string}
          */
-        KnowledgeSourceStatus: "pending" | "approved" | "ingesting" | "partially_ready" | "ready" | "failed" | "rejected" | "deleting";
+        KnowledgeSourceStatus: "pending" | "approved" | "ingesting" | "partially_ready" | "ready" | "failed" | "rejected" | "deleting" | "deleted";
         KnowledgeSource: {
             /** Format: uuid */
             id: string;
@@ -1597,6 +1651,11 @@ export interface components {
             version_reviewed_by: components["schemas"]["Actor"] | null;
             /** Format: date-time */
             version_reviewed_at: string | null;
+            /**
+             * @description The source's most recent request (decision 0027): waiting for approval, approved
+             *     (e.g. why a deleted source was deleted) or rejected. null if there was none.
+             */
+            last_request: components["schemas"]["SourceRequest"] | null;
         };
         KnowledgeSourceList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["KnowledgeSource"][];
@@ -1664,7 +1723,7 @@ export interface components {
         };
         SourceVersion: {
             version: number;
-            /** @description The newest version (the one being reviewed, read or used). */
+            /** @description The highest version number (after "make live" the source may be back on an older one). */
             is_newest: boolean;
             /** @description The version the chatbot answers from right now. */
             is_active: boolean;
@@ -1684,6 +1743,36 @@ export interface components {
             /** Format: date-time */
             reviewed_at: string | null;
             rejected_reason: string | null;
+        };
+        /** @description A change that needs an owner's or admin's approval, with its reason (0027). */
+        SourceRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description restore = make an older version live again; delete = delete the source.
+             * @enum {string}
+             */
+            kind: "restore" | "delete";
+            /** @description restore only. */
+            version: number | null;
+            reason: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            requested_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            requested_at: string;
+            decided_by: components["schemas"]["Actor"] | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Why it was rejected. */
+            decision_note: string | null;
+        };
+        CreateSourceRequest: {
+            /** @enum {string} */
+            kind: "restore" | "delete";
+            /** @description Required for restore. */
+            version?: number;
+            reason: string;
         };
         SourceVersionList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SourceVersion"][];
@@ -2103,6 +2192,8 @@ export interface components {
         PageSize: number;
         /** @description The resource's UUID. */
         Id: string;
+        /** @description The request's UUID. */
+        RequestId: string;
         /** @description A version number of the knowledge source. */
         SourceVersionNumber: number;
         /** @description Settings version number. */
@@ -2692,8 +2783,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new current settings. */
-            201: {
+            /** @description The live settings (that version). */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2860,33 +2951,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    knowledge_sources_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The resource's UUID. */
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deletion started (status `deleting`). */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeSource"];
-                };
-            };
-            401: components["responses"]["NotAuthenticated"];
-            403: components["responses"]["PermissionDenied"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
     knowledge_sources_update: {
         parameters: {
             query?: never;
@@ -3013,21 +3077,53 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    knowledge_sources_version_restore: {
+    knowledge_sources_request: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description The resource's UUID. */
                 id: components["parameters"]["Id"];
-                /** @description A version number of the knowledge source. */
-                version: components["parameters"]["SourceVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description The source, with `last_request` waiting for approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeSource"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    knowledge_sources_request_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description The request's UUID. */
+                request_id: components["parameters"]["RequestId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The source, with its new version waiting for approval. */
+            /** @description The source after the approval. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3036,6 +3132,40 @@ export interface operations {
                     "application/json": components["schemas"]["KnowledgeSource"];
                 };
             };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    knowledge_sources_request_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                /** @description The request's UUID. */
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description The source (unchanged), with the rejected request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeSource"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];

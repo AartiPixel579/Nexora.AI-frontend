@@ -1,4 +1,7 @@
-/** Knowledge: who added and approved each version (with their role then), history, restore. */
+/**
+ * Knowledge: who added and approved each version (with their role then), history, and requests
+ * with a reason that an owner or admin approves: make an older version live, delete (0027).
+ */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -12,7 +15,9 @@ import KnowledgePage from "./page";
 
 const LIST = "GET /api/core/v1/knowledge-sources";
 const VERSIONS = "GET /api/core/v1/knowledge-sources/s1/versions";
-const RESTORE_1 = "POST /api/core/v1/knowledge-sources/s1/versions/1/restore";
+const ASK = "POST /api/core/v1/knowledge-sources/s1/requests";
+const APPROVE = "POST /api/core/v1/knowledge-sources/s1/requests/r1/approve";
+const REJECT = "POST /api/core/v1/knowledge-sources/s1/requests/r1/reject";
 const PREVIEW = "GET /api/core/v1/knowledge-sources/s1/preview";
 
 const EDITOR = { id: "e1", name: "Ravi", role: "knowledge_editor" as const };
@@ -46,6 +51,23 @@ function source(overrides: Record<string, unknown> = {}) {
     version_review: "approved",
     version_reviewed_by: BOSS,
     version_reviewed_at: "2026-12-22T06:10:00Z",
+    last_request: null,
+    ...overrides,
+  };
+}
+
+function request(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "r1",
+    kind: "restore",
+    version: 1,
+    reason: "Version 2 has wrong prices",
+    state: "pending",
+    requested_by: EDITOR,
+    requested_at: "2026-12-22T07:00:00Z",
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
     ...overrides,
   };
 }
@@ -149,15 +171,15 @@ describe("Knowledge page: versions", () => {
     const dialog = await screen.findByRole("dialog", { name: "History of Help centre" });
     const first = await within(dialog).findByRole("listitem", { name: "Version 1" });
     const newest = within(dialog).getByRole("listitem", { name: "Version 2" });
-    expect(within(newest).getByText("In use")).toBeInTheDocument();
+    expect(within(newest).getByText("Live")).toBeInTheDocument();
     expect(
       within(first).getByText(
         /Added .+ by Ravi \(Knowledge editor\) · Approved .+ by Meera \(Admin\)/,
       ),
     ).toBeInTheDocument();
     expect(within(first).getByText("https://www.acme.com/old-help")).toBeInTheDocument();
-    // a viewer may look, not use an older version
-    expect(within(dialog).queryByRole("button", { name: "Use this version" })).toBeNull();
+    // a viewer may look, not ask for another version
+    expect(within(dialog).queryByRole("button", { name: "Make live" })).toBeNull();
   });
 
   it("previews an older version", async () => {
@@ -192,74 +214,243 @@ describe("Knowledge page: versions", () => {
     expect(new URL(backend.calls(PREVIEW)[0].url).searchParams.get("version")).toBe("1");
   });
 
-  it("uses an older version again: a new version that waits for approval", async () => {
+  it("asks to make an older version live, with a reason for the approver", async () => {
     const backend = mockFetch({
       ...sessionAs("knowledge_editor"),
       [LIST]: () => page([source()]),
       [VERSIONS]: HISTORY,
-      [RESTORE_1]: () =>
-        json(source({ version: 3, status: "pending", url: "https://www.acme.com/old-help" })),
+      [ASK]: () => json(source({ last_request: request() }), 201),
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
     await user.click(await screen.findByRole("button", { name: "History" }));
     const first = await screen.findByRole("listitem", { name: "Version 1" });
-    // the newest version cannot be "used again"
-    const newest = screen.getByRole("listitem", { name: "Version 2" });
-    expect(within(newest).queryByRole("button", { name: "Use this version" })).toBeNull();
+    // the live version has nothing to ask for
+    const live = screen.getByRole("listitem", { name: "Version 2" });
+    expect(within(live).queryByRole("button", { name: "Make live" })).toBeNull();
 
-    await user.click(within(first).getByRole("button", { name: "Use this version" }));
-    const confirm = screen.getByRole("dialog", { name: "Use version 1 again?" });
-    expect(confirm).toHaveTextContent("This makes version 3 from version 1.");
-    expect(confirm).toHaveTextContent("An owner or admin must approve it");
-    await user.click(within(confirm).getByRole("button", { name: "Use this version" }));
+    await user.click(within(first).getByRole("button", { name: "Make live" }));
+    const confirm = screen.getByRole("dialog", { name: "Make version 1 live again?" });
+    expect(confirm).toHaveTextContent("An owner or admin must approve this first");
+    expect(confirm).toHaveTextContent("No new version is made.");
+    const send = within(confirm).getByRole("button", { name: "Send request" });
+    expect(send).toBeDisabled(); // a reason is required
+    await user.type(
+      within(confirm).getByLabelText(/Why should this version go live again/),
+      "Version 2 has wrong prices",
+    );
+    await user.click(send);
 
     expect(
       await screen.findByText(
-        'Version 1 of "Help centre" was copied as version 3. It is waiting for an owner or admin to approve it.',
+        'Request sent: make version 1 of "Help centre" live again. An owner or admin must approve it.',
       ),
     ).toBeInTheDocument();
-    expect(backend.calls(RESTORE_1)).toHaveLength(1);
-    expect(screen.queryByRole("dialog", { name: "History of Help centre" })).toBeNull();
+    expect(await backend.calls(ASK)[0].json()).toEqual({
+      kind: "restore",
+      version: 1,
+      reason: "Version 2 has wrong prices",
+    });
   });
 
-  it("shows a clear message when the version cannot be used again", async () => {
+  it("shows a clear message when the version cannot be made live", async () => {
     mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([source()]),
       [VERSIONS]: HISTORY,
-      [RESTORE_1]: () => apiError(409, "conflict"),
+      [ASK]: () => apiError(409, "conflict"),
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
     await user.click(await screen.findByRole("button", { name: "History" }));
     const first = await screen.findByRole("listitem", { name: "Version 1" });
-    await user.click(within(first).getByRole("button", { name: "Use this version" }));
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Use version 1 again?" })).getByRole("button", {
-        name: "Use this version",
-      }),
-    );
+    await user.click(within(first).getByRole("button", { name: "Make live" }));
+    const confirm = screen.getByRole("dialog", { name: "Make version 1 live again?" });
+    await user.type(within(confirm).getByRole("textbox"), "Because");
+    await user.click(within(confirm).getByRole("button", { name: "Send request" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This version cannot be used again right now",
+      "This version cannot be made live right now",
     );
   });
 
-  it("offers no 'Use this version' while a version is being processed", async () => {
+  it("offers no 'Make live' while a version is processed or a request waits", async () => {
     mockFetch({
       ...sessionAs("owner"),
-      [LIST]: () => page([source({ status: "pending" })]),
-      [VERSIONS]: HISTORY,
+      [LIST]: () =>
+        page([
+          source({ id: "s1", status: "pending" }),
+          source({ id: "s2", name: "Prices", last_request: request() }),
+        ]),
+      "GET /api/core/v1/knowledge-sources/s1/versions": HISTORY,
+      "GET /api/core/v1/knowledge-sources/s2/versions": HISTORY,
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    await user.click(await screen.findByRole("button", { name: "History" }));
-    await screen.findByRole("listitem", { name: "Version 1" });
-    expect(screen.queryByRole("button", { name: "Use this version" })).toBeNull();
+    for (const name of ["Help centre", "Prices"]) {
+      const row = await screen.findByRole("listitem", { name });
+      await user.click(within(row).getByRole("button", { name: "History" }));
+      await screen.findByRole("listitem", { name: "Version 1" });
+      expect(screen.queryByRole("button", { name: "Make live" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Close" }));
+    }
+  });
+
+  it("shows a waiting request with its reason; an owner approves it", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ last_request: request() })]),
+      [APPROVE]: () =>
+        json(
+          source({ version: 1, status: "approved", last_request: request({ state: "approved" }) }),
+        ),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(
+      within(row).getByText(
+        /^Waiting for approval · Ravi \(Knowledge editor\) asked .+ to make version 1 live again: "Version 2 has wrong prices"$/,
+      ),
+    ).toBeInTheDocument();
+    // one change at a time: no delete or new version while the request waits
+    expect(within(row).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Read website again" })).toBeNull();
+
+    await user.click(within(row).getByRole("button", { name: "Approve request" }));
+
+    expect(
+      await screen.findByText(
+        'Version 1 of "Help centre" is being read again. The chatbot switches to it when it is ready.',
+      ),
+    ).toBeInTheDocument();
+    expect(backend.calls(APPROVE)).toHaveLength(1);
+  });
+
+  it("an owner rejects a request with a reason", async () => {
+    const backend = mockFetch({
+      ...sessionAs("admin"),
+      [LIST]: () => page([source({ last_request: request({ kind: "delete", version: null }) })]),
+      [REJECT]: () => json(source()),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Reject request" }));
+    const dialog = screen.getByRole("dialog", { name: "Reject this request?" });
+    expect(dialog).toHaveTextContent("delete this source");
+    await user.type(within(dialog).getByLabelText(/Why\?/), "Still used by sales");
+    await user.click(within(dialog).getByRole("button", { name: "Reject request" }));
+
+    expect(
+      await screen.findByText('The request for "Help centre" was rejected. Nothing changed.'),
+    ).toBeInTheDocument();
+    expect(await backend.calls(REJECT)[0].json()).toEqual({ reason: "Still used by sales" });
+  });
+
+  it("an editor sees the waiting request but cannot decide it", async () => {
+    mockFetch({
+      ...sessionAs("knowledge_editor"),
+      [LIST]: () => page([source({ last_request: request() })]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).getByText(/^Waiting for approval/)).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Approve request" })).toBeNull();
+  });
+
+  it("deleting asks for a reason and an approval", async () => {
+    const backend = mockFetch({
+      ...sessionAs("knowledge_editor"),
+      [LIST]: () => page([source()]),
+      [ASK]: () =>
+        json(
+          source({ last_request: request({ kind: "delete", version: null, reason: "Old" }) }),
+          201,
+        ),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog", { name: 'Ask to delete "Help centre"?' });
+    expect(dialog).toHaveTextContent("An owner or admin must approve this first");
+    expect(within(dialog).getByRole("button", { name: "Send request" })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Why should it be deleted/), "Old");
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
+
+    expect(
+      await screen.findByText(
+        'Request sent: delete "Help centre". An owner or admin must approve it.',
+      ),
+    ).toBeInTheDocument();
+    expect(await backend.calls(ASK)[0].json()).toEqual({ kind: "delete", reason: "Old" });
+  });
+
+  it("a deleted source stays listed with who asked, why and who approved", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({
+            status: "deleted",
+            active_version: null,
+            last_request: request({
+              kind: "delete",
+              version: null,
+              reason: "Replaced by the new FAQ",
+              state: "approved",
+              decided_by: BOSS,
+              decided_at: "2026-12-22T08:00:00Z",
+            }),
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).getByText("Deleted", { selector: "span" })).toBeInTheDocument();
+    expect(
+      within(row).getByText(
+        /^Deleted · Ravi \(Knowledge editor\) asked .+ to delete this source: "Replaced by the new FAQ" · Approved .+ by Asha \(Owner\)$/,
+      ),
+    ).toBeInTheDocument();
+    // only its history can still be opened
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["History"]);
+  });
+
+  it("a rejected request says who rejected it and why", async () => {
+    mockFetch({
+      ...sessionAs("viewer"),
+      [LIST]: () =>
+        page([
+          source({
+            last_request: request({
+              state: "rejected",
+              decided_by: { id: "a1", name: "Meera", role: "admin" },
+              decided_at: "2026-12-22T08:00:00Z",
+              decision_note: "Prices are right",
+            }),
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(
+      within(row).getByText(/^Request rejected .+ by Meera \(Admin\): "Prices are right" · /),
+    ).toBeInTheDocument();
   });
 
   it("has no history for learned answers", async () => {

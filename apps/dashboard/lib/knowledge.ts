@@ -19,6 +19,7 @@ import {
   type KnowledgeSource,
   type KnowledgeSourceStatus,
   type KnowledgeSourceType,
+  type SourceRequest,
 } from "./api";
 import { ApiError, unwrap } from "./errors";
 import { formatDate } from "./format";
@@ -55,7 +56,11 @@ const NEW_VERSION_STATUSES: readonly KnowledgeSourceStatus[] = [
 ];
 
 export function canHaveNewVersion(source: KnowledgeSource): boolean {
-  return source.type !== "learned_answer" && NEW_VERSION_STATUSES.includes(source.status);
+  return (
+    source.type !== "learned_answer" &&
+    NEW_VERSION_STATUSES.includes(source.status) &&
+    waitingRequest(source) === null // one change at a time (decision 0027)
+  );
 }
 
 /**
@@ -217,16 +222,6 @@ export function useUpdateSource() {
   });
 }
 
-/** Deletion happens in the background: the status becomes "deleting", then it is gone. */
-export function useDeleteSource() {
-  const refresh = useRefreshSources();
-  return useMutation({
-    mutationFn: async (id: string) =>
-      unwrap(await api.DELETE("/v1/knowledge-sources/{id}", { params: { path: { id } } })),
-    onSettled: refresh, // also after an error (e.g. 409): show the current state
-  });
-}
-
 // ---------------------------------------------------------------------
 // Versions: acknowledgement and history (backend decision 0026)
 // ---------------------------------------------------------------------
@@ -287,13 +282,18 @@ export function sourceAcknowledgement(source: KnowledgeSource): string {
   return parts.join(" · ");
 }
 
-/** Websites and documents have versions; learned answers do not. */
+/** Websites and documents have versions; learned answers do not. Deleted ones keep theirs. */
 export function hasHistory(source: KnowledgeSource): boolean {
   return source.type !== "learned_answer" && source.status !== "deleting";
 }
 
-/** "Use this version" is possible in the same statuses as a new version. */
-export const canRestore = canHaveNewVersion;
+/** "Make live" can be asked in the same statuses as a new version, with no request waiting. */
+export const canAskRestore = canHaveNewVersion;
+
+/** Gone or going: no more actions (history stays readable). */
+export function isRemoved(source: KnowledgeSource): boolean {
+  return source.status === "deleting" || source.status === "deleted";
+}
 
 export const versionsKey = (id: string) => [...SOURCES_KEY, id, "versions"] as const;
 
@@ -310,16 +310,94 @@ export function useSourceVersions(id: string, page: number) {
   });
 }
 
-/** Use an older version again: a NEW version that waits for approval (decision 0026). */
-export function useRestoreVersion() {
+/**
+ * Ask for a change that an owner or admin must approve, with the reason (decision 0027):
+ * delete the source, or make an older version live again.
+ */
+export function useAskChange() {
   const refresh = useRefreshSources(); // also refreshes the history (its key starts the same)
   return useMutation({
-    mutationFn: async ({ id, version }: { id: string; version: number }) =>
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string;
+      kind: "delete" | "restore";
+      version?: number;
+      reason: string;
+    }) =>
       unwrap(
-        await api.POST("/v1/knowledge-sources/{id}/versions/{version}/restore", {
-          params: { path: { id, version } },
-        }),
+        await api.POST("/v1/knowledge-sources/{id}/requests", { params: { path: { id } }, body }),
       ),
     onSettled: refresh, // also after an error (e.g. 409): show the current state
   });
+}
+
+/** Approve (owner, admin): the deletion or the re-reading of the older version starts. */
+export function useApproveRequest() {
+  const refresh = useRefreshSources();
+  return useMutation({
+    mutationFn: async ({ id, requestId }: { id: string; requestId: string }) =>
+      unwrap(
+        await api.POST("/v1/knowledge-sources/{id}/requests/{request_id}/approve", {
+          params: { path: { id, request_id: requestId } },
+        }),
+      ),
+    onSettled: refresh,
+  });
+}
+
+/** Reject with a reason (owner, admin): nothing changes. */
+export function useRejectRequest() {
+  const refresh = useRefreshSources();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      requestId,
+      reason,
+    }: {
+      id: string;
+      requestId: string;
+      reason: string;
+    }) =>
+      unwrap(
+        await api.POST("/v1/knowledge-sources/{id}/requests/{request_id}/reject", {
+          params: { path: { id, request_id: requestId } },
+          body: { reason },
+        }),
+      ),
+    onSettled: refresh,
+  });
+}
+
+/** The waiting request of a source, if any (one at a time). */
+export function waitingRequest(source: KnowledgeSource): SourceRequest | null {
+  return source.last_request?.state === "pending" ? source.last_request : null;
+}
+
+/** What a request asks for, in words: "delete this source" / "make version 1 live again". */
+export function requestWhat(item: SourceRequest): string {
+  return item.kind === "delete" ? "delete this source" : `make version ${item.version} live again`;
+}
+
+/**
+ * One line about the source's latest request, for the list (null if nothing to say):
+ * waiting, deleted (why and by whom), rejected (why), or an older version made live again.
+ */
+export function requestText(source: KnowledgeSource): string | null {
+  const item = source.last_request;
+  if (!item) return null;
+  const asker = actorText(item.requested_by);
+  const asked = `${asker ? `${asker} asked` : "Asked"} ${formatDate(item.requested_at)} to ${requestWhat(item)}: "${item.reason}"`;
+  const decider = actorText(item.decided_by);
+  const when = item.decided_at ? ` ${formatDate(item.decided_at)}` : "";
+  if (item.state === "pending") return `Waiting for approval · ${asked}`;
+  if (item.state === "rejected") {
+    const why = item.decision_note ? `: "${item.decision_note}"` : "";
+    return `Request rejected${when}${decider ? ` by ${decider}` : ""}${why} · ${asked}`;
+  }
+  if (item.kind === "delete") {
+    return `Deleted · ${asked} · Approved${when}${decider ? ` by ${decider}` : ""}`;
+  }
+  return `Version ${item.version} made live again · ${asked} · Approved${when}${decider ? ` by ${decider}` : ""}`;
 }

@@ -2,8 +2,8 @@
 
 /**
  * Branding history (backend B12): every saved version, who saved it and when. Owners and admins
- * can look at an old version and use it again; that saves a new version that copies it, so
- * nothing in the history is ever lost.
+ * can look at any version and make it live again: only the live marker moves (decision 0011
+ * update), no version is added or deleted, so they can always switch back.
  */
 import { useState } from "react";
 
@@ -48,8 +48,8 @@ export function BrandingHistory({
     <Card title="History">
       <div className="flex flex-col gap-3">
         <p className="text-sm text-slate-600">
-          Every save is kept. Look at an old version and use it again if you need to: that saves it
-          as a new version, so nothing here is lost.
+          Every save is kept. Look at any version and make it live again if you need to. Nothing is
+          added or deleted, so you can always switch back.
         </p>
         {error ? <FormMessage kind="error">{error}</FormMessage> : null}
         {history.isPending ? <Spinner /> : null}
@@ -73,7 +73,7 @@ export function BrandingHistory({
                           Version {item.version}
                           {current ? (
                             <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
-                              In use
+                              Live
                             </span>
                           ) : null}
                         </p>
@@ -93,7 +93,7 @@ export function BrandingHistory({
                         {viewing === item.version ? "Hide" : "View"}
                       </Button>
                       {!current ? (
-                        <Button onClick={() => setRestoring(item.version)}>Use this version</Button>
+                        <Button onClick={() => setRestoring(item.version)}>Make live</Button>
                       ) : null}
                     </div>
                     {viewing === item.version ? <VersionPreview version={item.version} /> : null}
@@ -113,14 +113,14 @@ export function BrandingHistory({
 
       {restoring !== null ? (
         <ConfirmDialog
-          title={`Use version ${restoring} again?`}
-          confirmLabel="Use this version"
+          title={`Make version ${restoring} live?`}
+          confirmLabel="Make live"
           busy={rollback.isPending}
           onConfirm={() => void restore()}
           onCancel={() => setRestoring(null)}
         >
-          Your chatbot will look like version {restoring} again. It is saved as a new version, so
-          you can always go back to how it looks now.
+          Your chatbot will look like version {restoring} again, at once (website and chat). Nothing
+          is deleted: you can make version {currentVersion} live again any time.
         </ConfirmDialog>
       ) : null}
     </Card>

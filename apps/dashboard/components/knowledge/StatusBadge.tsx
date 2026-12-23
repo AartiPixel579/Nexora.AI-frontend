@@ -45,6 +45,11 @@ export const STATUS_INFO: Record<
     look: "bg-slate-200 text-slate-700",
     help: "Being removed.",
   },
+  deleted: {
+    label: "Deleted",
+    look: "bg-slate-200 text-slate-500",
+    help: "Removed after an approved request; the chatbot no longer uses it.",
+  },
 };
 
 export function StatusBadge({ status }: { status: KnowledgeSourceStatus }) {

@@ -25,6 +25,7 @@ export type KnowledgeSourceStatus = CoreSchemas["KnowledgeSourceStatus"];
 export type KnowledgeSourceType = CoreSchemas["KnowledgeSourceType"];
 export type SourceVersion = CoreSchemas["SourceVersion"];
 export type Actor = CoreSchemas["Actor"];
+export type SourceRequest = CoreSchemas["SourceRequest"];
 export type KnowledgeCandidate = CoreSchemas["KnowledgeCandidate"];
 export type CandidateStatus = CoreSchemas["CandidateStatus"];
 export type AnalyticsSummary = CoreSchemas["AnalyticsSummary"];
