@@ -47,9 +47,13 @@ export function TopBar() {
         <span className="ml-auto">
           <NotificationBell />
         </span>
-        <span className="text-sm text-slate-600">
+        <Link
+          href="/settings/profile"
+          aria-label={`Profile: ${user.name}`}
+          className="text-sm text-slate-600 hover:text-slate-900 hover:underline"
+        >
           {user.name} · {user.role}
-        </span>
+        </Link>
         <Button variant="secondary" onClick={() => void logout()}>
           Log out
         </Button>

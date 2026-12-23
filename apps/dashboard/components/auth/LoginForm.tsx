@@ -56,6 +56,12 @@ export function LoginForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <Link
+          href="/forgot-password"
+          className="-mt-2 self-end text-sm font-medium text-indigo-700 hover:underline"
+        >
+          Forgot password?
+        </Link>
         <Button type="submit" disabled={busy || !email || !password}>
           {busy ? "Logging in…" : "Log in"}
         </Button>

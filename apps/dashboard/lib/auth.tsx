@@ -36,16 +36,24 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
+  /** Choose a new password (current one needed); this login stays, the others end. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  /** After the profile changed the name. */
+  updateUser: (me: Me) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** POST to our own /api/auth/* routes and return the JSON, or throw an ApiError. */
 async function postAuth(path: string, body?: unknown): Promise<{ access: string }> {
+  const token = getAccessToken();
   const response = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data: unknown = await response.json().catch(() => null);
@@ -132,9 +140,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null); // -> becomeAnonymous()
   }, []);
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const { access } = await postAuth("/api/auth/change-password", {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      await startSession(access); // the new token; the user no longer must change it
+    },
+    [startSession],
+  );
+
+  const updateUser = useCallback((me: Me) => setUser(me), []);
+
   const value = useMemo(
-    () => ({ status, user, login, register, logout }),
-    [status, user, login, register, logout],
+    () => ({ status, user, login, register, logout, changePassword, updateUser }),
+    [status, user, login, register, logout, changePassword, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

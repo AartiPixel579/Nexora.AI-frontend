@@ -73,7 +73,7 @@ describe("Team page", () => {
     await user.type(screen.getByLabelText("Name"), "Riya");
     await user.type(screen.getByLabelText("Email"), "riya@acme.test");
     await user.click(screen.getByLabelText(/Knowledge editor/));
-    await user.type(screen.getByLabelText("First password"), "long-enough-1");
+    await user.type(screen.getByLabelText("First password"), "Long-enough-1");
     await user.click(screen.getByRole("button", { name: "Add teammate" }));
 
     expect(await screen.findByText(/Riya was added/)).toBeInTheDocument();
@@ -81,12 +81,12 @@ describe("Team page", () => {
       name: "Riya",
       email: "riya@acme.test",
       role: "knowledge_editor",
-      password: "long-enough-1",
+      password: "Long-enough-1",
     });
     expect(await screen.findByRole("listitem", { name: "Riya" })).toBeInTheDocument();
   });
 
-  it("keeps 'Add teammate' disabled until the password has 8 characters", async () => {
+  it("keeps 'Add teammate' disabled until the password meets every rule", async () => {
     mockFetch({ ...sessionAs("owner"), [LIST]: () => page([ME]) });
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
@@ -94,8 +94,15 @@ describe("Team page", () => {
     await user.click(await screen.findByRole("button", { name: "Add teammate" }));
     await user.type(screen.getByLabelText("Name"), "Riya");
     await user.type(screen.getByLabelText("Email"), "riya@acme.test");
-    await user.type(screen.getByLabelText("First password"), "short");
+    const password = screen.getByLabelText("First password");
+    await user.type(password, "short");
     expect(screen.getByRole("button", { name: "Add teammate" })).toBeDisabled();
+    await user.clear(password);
+    await user.type(password, "longenough1!"); // no uppercase letter
+    expect(screen.getByRole("button", { name: "Add teammate" })).toBeDisabled();
+    expect(screen.getByText(/An uppercase letter/)).toHaveTextContent("(missing)");
+    await user.type(password, "A");
+    expect(screen.getByRole("button", { name: "Add teammate" })).toBeEnabled();
   });
 
   it("shows field errors from the backend (email already registered)", async () => {
@@ -111,7 +118,7 @@ describe("Team page", () => {
     await user.click(await screen.findByRole("button", { name: "Add teammate" }));
     await user.type(screen.getByLabelText("Name"), "Riya");
     await user.type(screen.getByLabelText("Email"), "asha@acme.test");
-    await user.type(screen.getByLabelText("First password"), "long-enough-1");
+    await user.type(screen.getByLabelText("First password"), "Long-enough-1");
     await user.click(screen.getByRole("button", { name: "Add teammate" }));
 
     expect(await screen.findByText("This email is already registered.")).toBeInTheDocument();
@@ -215,4 +222,70 @@ describe("Team page", () => {
       expect(backend.calls(LIST)).toHaveLength(0);
     },
   );
+});
+
+describe("Team page: passwords and reactivate (decision 0029)", () => {
+  it("sets a temporary password that follows the rules", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([ME, RIYA]),
+      [`POST /api/core/v1/users/${RIYA.id}/reset-password`]: () =>
+        new Response(null, { status: 204 }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<TeamPage />);
+
+    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    await user.click(within(riya).getByRole("button", { name: "Reset password" }));
+    const dialog = screen.getByRole("dialog", { name: "Reset the password of Riya?" });
+    const confirm = within(dialog).getByRole("button", { name: "Set temporary password" });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("Temporary password"), "Temp#Pass42");
+    await user.click(confirm);
+
+    expect(await screen.findByText(/Riya has a temporary password now/)).toBeInTheDocument();
+    expect(
+      await backend.calls(`POST /api/core/v1/users/${RIYA.id}/reset-password`)[0].json(),
+    ).toEqual({ password: "Temp#Pass42" });
+  });
+
+  it("reactivates a deactivated teammate with their old role", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([ME, { ...RIYA, is_active: false }]),
+      [`POST /api/core/v1/users/${RIYA.id}/reactivate`]: () => json({ ...RIYA, is_active: true }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<TeamPage />);
+
+    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    expect(within(riya).queryByRole("button", { name: "Reset password" })).toBeNull();
+    await user.click(within(riya).getByRole("button", { name: "Reactivate" }));
+
+    expect(await screen.findByText(/Riya can log in again as/)).toBeInTheDocument();
+    expect(backend.calls(`POST /api/core/v1/users/${RIYA.id}/reactivate`)).toHaveLength(1);
+  });
+
+  it("an admin cannot reactivate an owner", async () => {
+    mockFetch({
+      ...sessionAs("admin"),
+      [LIST]: () =>
+        page([ME, { ...RIYA, id: "o2", name: "Old Owner", role: "owner", is_active: false }]),
+    });
+    renderWithProviders(<TeamPage />);
+
+    const owner = await screen.findByRole("listitem", { name: "Old Owner" });
+    expect(within(owner).queryByRole("button", { name: "Reactivate" })).toBeNull();
+  });
+
+  it("marks teammates who still have a temporary password", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([ME, { ...RIYA, must_change_password: true }]),
+    });
+    renderWithProviders(<TeamPage />);
+
+    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    expect(within(riya).getByText("Temporary password")).toBeInTheDocument();
+  });
 });

@@ -1,32 +1,46 @@
 "use client";
 
-/** The company's teammates (B10): role, last login, change role, deactivate. */
+/**
+ * The company's teammates (B10): role, last login, change role, deactivate, and (decision
+ * 0029) set a temporary password and reactivate.
+ */
 import { useState } from "react";
 
 import type { Role, User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { ApiError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
+import { passwordMeetsRules } from "@/lib/password";
 import {
   ROLES,
   canManage,
+  canReactivate,
   roleLabel,
   rolesYouCanGive,
   teamError,
   useChangeRole,
   useDeactivate,
+  useReactivate,
+  useResetPassword,
 } from "@/lib/team";
 import { useFlash } from "@/lib/use-flash";
 
 import { ConfirmDialog } from "../ConfirmDialog";
-import { Button, FormMessage } from "../ui";
+import { PasswordChecklist } from "../PasswordChecklist";
+import { Button, FormMessage, TextField } from "../ui";
 
 export function TeamList({ users }: { users: User[] }) {
   const { user: me } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useFlash<string>();
   const [leaving, setLeaving] = useState<User | null>(null);
+  const [resetting, setResetting] = useState<User | null>(null);
+  const [tempPassword, setTempPassword] = useState("");
+  const [tempError, setTempError] = useState<string | null>(null);
   const changeRole = useChangeRole();
   const deactivate = useDeactivate();
+  const resetPassword = useResetPassword();
+  const reactivate = useReactivate();
   const allowed = rolesYouCanGive(me?.role);
 
   async function onRoleChange(teammate: User, role: Role) {
@@ -51,6 +65,40 @@ export function TeamList({ users }: { users: User[] }) {
       setError(teamError(caught));
     }
     setLeaving(null);
+  }
+
+  async function onResetPassword() {
+    if (!resetting) return;
+    setError(null);
+    setDone(null);
+    setTempError(null);
+    try {
+      await resetPassword.mutateAsync({ id: resetting.id, password: tempPassword });
+      setDone(
+        `${resetting.name} has a temporary password now. Give it to them yourself; they must choose their own at the next login.`,
+      );
+      setResetting(null);
+      setTempPassword("");
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.fields.password) {
+        setTempError(caught.fields.password);
+      } else {
+        setError(teamError(caught));
+        setResetting(null);
+        setTempPassword("");
+      }
+    }
+  }
+
+  async function onReactivate(teammate: User) {
+    setError(null);
+    setDone(null);
+    try {
+      await reactivate.mutateAsync(teammate.id);
+      setDone(`${teammate.name} can log in again as ${roleLabel(teammate.role)}.`);
+    } catch (caught) {
+      setError(teamError(caught));
+    }
   }
 
   if (users.length === 0) {
@@ -90,6 +138,20 @@ export function TeamList({ users }: { users: User[] }) {
                   Deactivated
                 </span>
               )}
+              {teammate.is_active && teammate.must_change_password ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                  Temporary password
+                </span>
+              ) : null}
+              {canReactivate(me, teammate) ? (
+                <Button
+                  variant="secondary"
+                  disabled={reactivate.isPending}
+                  onClick={() => void onReactivate(teammate)}
+                >
+                  Reactivate
+                </Button>
+              ) : null}
 
               {manageable ? (
                 <>
@@ -108,6 +170,9 @@ export function TeamList({ users }: { users: User[] }) {
                       ))}
                     </select>
                   </label>
+                  <Button variant="secondary" onClick={() => setResetting(teammate)}>
+                    Reset password
+                  </Button>
                   <Button variant="secondary" onClick={() => setLeaving(teammate)}>
                     Deactivate
                   </Button>
@@ -121,6 +186,38 @@ export function TeamList({ users }: { users: User[] }) {
           );
         })}
       </ul>
+
+      {resetting ? (
+        <ConfirmDialog
+          title={`Reset the password of ${resetting.name}?`}
+          confirmLabel="Set temporary password"
+          busy={resetPassword.isPending}
+          confirmDisabled={!passwordMeetsRules(tempPassword)}
+          extra={
+            <div className="flex flex-col gap-2">
+              <TextField
+                label="Temporary password"
+                type="password"
+                autoComplete="new-password"
+                value={tempPassword}
+                error={tempError ?? undefined}
+                onChange={(event) => setTempPassword(event.target.value)}
+              />
+              <PasswordChecklist password={tempPassword} />
+            </div>
+          }
+          onConfirm={() => void onResetPassword()}
+          onCancel={() => {
+            setResetting(null);
+            setTempPassword("");
+            setTempError(null);
+          }}
+        >
+          {resetting.name} is logged out everywhere. Give them the temporary password yourself; at
+          the next login they must choose their own. (They can also use &quot;Forgot password?&quot;
+          on the login page.)
+        </ConfirmDialog>
+      ) : null}
 
       {leaving ? (
         <ConfirmDialog
