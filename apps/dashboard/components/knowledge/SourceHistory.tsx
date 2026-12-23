@@ -3,8 +3,9 @@
 /**
  * "History" of a knowledge source (backend decision 0026): every version, who added it and who
  * approved or rejected it (with the role they had then), and when. Each version can be
- * previewed. Editors can use an older version again: that makes a NEW version which an owner or
- * admin must approve before the chatbot uses it.
+ * previewed. Editors can ask to make another version live again, with a reason: an owner or
+ * admin approves, then that version is read again and the chatbot switches to it when it is
+ * ready. No new version is made (decision 0027).
  */
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -14,13 +15,15 @@ import { errorMessage } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
 import {
   acknowledgementText,
-  canRestore,
-  useRestoreVersion,
+  canAskRestore,
+  isRemoved,
+  useAskChange,
   useSourceVersions,
+  waitingRequest,
 } from "@/lib/knowledge";
 
 import { ConfirmDialog } from "../ConfirmDialog";
-import { Button, FormMessage, Spinner } from "../ui";
+import { Button, FormMessage, Spinner, TextField } from "../ui";
 import { SourcePreview } from "./SourcePreview";
 
 const BADGE = "ml-2 rounded-full px-2 py-0.5 text-xs font-medium";
@@ -28,12 +31,12 @@ const BADGE = "ml-2 rounded-full px-2 py-0.5 text-xs font-medium";
 export function SourceHistory({
   source,
   canEdit,
-  onRestored,
+  onAsked,
   onClose,
 }: {
   source: KnowledgeSource;
   canEdit: boolean;
-  onRestored: (text: string) => void;
+  onAsked: (text: string) => void;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -41,10 +44,13 @@ export function SourceHistory({
   const [page, setPage] = useState(1);
   const [previewing, setPreviewing] = useState<number | null>(null);
   const [restoring, setRestoring] = useState<SourceVersion | null>(null);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const versions = useSourceVersions(source.id, page);
-  const restore = useRestoreVersion();
-  const restorable = canEdit && canRestore(source);
+  const ask = useAskChange();
+  const restorable = canEdit && canAskRestore(source);
+  const waiting = waitingRequest(source);
+  const removed = isRemoved(source);
   // Escape closes only the top window (preview or confirm box first)
   const childOpen = previewing !== null || restoring !== null;
   const onCloseRef = useRef(onClose);
@@ -69,22 +75,27 @@ export function SourceHistory({
     if (!restoring) return;
     setError(null);
     try {
-      const saved = await restore.mutateAsync({ id: source.id, version: restoring.version });
-      onRestored(
-        `Version ${restoring.version} of "${source.name}" was copied as version ${saved.version}. ` +
-          "It is waiting for an owner or admin to approve it.",
+      await ask.mutateAsync({
+        id: source.id,
+        kind: "restore",
+        version: restoring.version,
+        reason: reason.trim(),
+      });
+      onAsked(
+        `Request sent: make version ${restoring.version} of "${source.name}" live again. ` +
+          "An owner or admin must approve it.",
       );
-      setRestoring(null);
       onClose();
     } catch (caught) {
       setError(
         errorMessage(caught, {
           conflict:
-            "This version cannot be used again right now (the source changed, is being processed, or its file is no longer stored).",
+            "This version cannot be made live right now (another request is waiting, the source is being processed, or its file is no longer stored).",
         }),
       );
-      setRestoring(null);
     }
+    setRestoring(null);
+    setReason("");
   }
 
   return (
@@ -103,7 +114,7 @@ export function SourceHistory({
             <p className="text-sm text-slate-600">
               Every version is kept with who added and approved it, and their role at that moment.
               {restorable
-                ? " Using an older version again makes a new version that must be approved."
+                ? " Making another version live again needs an owner's or admin's approval."
                 : ""}
             </p>
           </div>
@@ -114,6 +125,15 @@ export function SourceHistory({
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
           {error ? <FormMessage kind="error">{error}</FormMessage> : null}
+          {waiting ? (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              A request is waiting for approval:{" "}
+              {waiting.kind === "delete"
+                ? "delete this source"
+                : `make version ${waiting.version} live again`}
+              . Other changes wait until it is decided.
+            </p>
+          ) : null}
           {versions.isPending ? <Spinner /> : null}
           {versions.isError ? (
             <FormMessage kind="error">{errorMessage(versions.error)}</FormMessage>
@@ -131,7 +151,7 @@ export function SourceHistory({
                       <p className="font-medium">
                         Version {item.version}
                         {item.is_active ? (
-                          <span className={`${BADGE} bg-green-100 text-green-800`}>In use</span>
+                          <span className={`${BADGE} bg-green-100 text-green-800`}>Live</span>
                         ) : null}
                         {item.is_newest && !item.is_active ? (
                           <span className={`${BADGE} bg-slate-100 text-slate-700`}>Newest</span>
@@ -156,12 +176,14 @@ export function SourceHistory({
                       ) : null}
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="secondary" onClick={() => setPreviewing(item.version)}>
-                        Preview
-                      </Button>
-                      {restorable && !item.is_newest ? (
+                      {!removed ? (
+                        <Button variant="secondary" onClick={() => setPreviewing(item.version)}>
+                          Preview
+                        </Button>
+                      ) : null}
+                      {restorable && !item.is_active ? (
                         <Button variant="secondary" onClick={() => setRestoring(item)}>
-                          Use this version
+                          Make live
                         </Button>
                       ) : null}
                     </div>
@@ -185,16 +207,30 @@ export function SourceHistory({
 
       {restoring ? (
         <ConfirmDialog
-          title={`Use version ${restoring.version} again?`}
-          confirmLabel="Use this version"
-          busy={restore.isPending}
+          title={`Make version ${restoring.version} live again?`}
+          confirmLabel="Send request"
+          busy={ask.isPending}
+          confirmDisabled={!reason.trim()}
+          extra={
+            <TextField
+              label="Why should this version go live again? (shown to the approver)"
+              value={reason}
+              maxLength={500}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          }
           onConfirm={() => void confirmRestore()}
-          onCancel={() => setRestoring(null)}
+          onCancel={() => {
+            setRestoring(null);
+            setReason("");
+          }}
         >
           <p>
-            This makes <strong>version {source.version + 1}</strong> from version{" "}
-            {restoring.version}. An owner or admin must approve it before the chatbot uses it; until
-            then the chatbot keeps answering from the version it uses now.
+            An owner or admin must approve this first and will see your reason. Then version{" "}
+            {restoring.version} is read again and the chatbot switches to it when it is ready; until
+            then it keeps answering from the version it uses now
+            {source.active_version !== null ? ` (version ${source.active_version})` : ""}. No new
+            version is made.
           </p>
         </ConfirmDialog>
       ) : null}

@@ -1,5 +1,5 @@
 /** Settings > Branding: the history of saved versions and going back to one (backend B12). */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -48,15 +48,13 @@ describe("Branding history", () => {
     renderWithProviders(<BrandingSettingsPage />);
 
     const three = await screen.findByRole("listitem", { name: "Version 3" });
-    expect(within(three).getByText("In use")).toBeInTheDocument();
+    expect(within(three).getByText("Live")).toBeInTheDocument();
     expect(within(three).getByText(/by Aarti Goyal/)).toBeInTheDocument();
-    expect(
-      within(three).queryByRole("button", { name: "Use this version" }),
-    ).not.toBeInTheDocument();
+    expect(within(three).queryByRole("button", { name: "Make live" })).not.toBeInTheDocument();
 
     const two = screen.getByRole("listitem", { name: "Version 2" });
     expect(within(two).getByText("New colours")).toBeInTheDocument();
-    expect(within(two).getByRole("button", { name: "Use this version" })).toBeInTheDocument();
+    expect(within(two).getByRole("button", { name: "Make live" })).toBeInTheDocument();
   });
 
   it("shows how an old version looked", async () => {
@@ -77,41 +75,28 @@ describe("Branding history", () => {
     expect(within(one).getByRole("figure", { name: "Widget preview" })).toBeInTheDocument();
   });
 
-  it("uses an old version again after confirming (saved as a new version)", async () => {
+  it("makes an old version live again after confirming (no new version)", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [CURRENT]: () => json(NOW),
-      [HISTORY]: [
-        () => page(VERSIONS),
-        () =>
-          page([
-            {
-              version: 4,
-              created_at: "2026-12-22T10:00:00Z",
-              created_by: { id: OWNER.id, name: "Aarti Goyal" },
-              change_note: "Back to version 1",
-              restored_from: 1,
-            },
-            ...VERSIONS,
-          ]),
-      ],
-      [ROLLBACK]: () => json({ ...SETTINGS, version: 4 }, 201),
+      [HISTORY]: [() => page(VERSIONS), () => page(VERSIONS)],
+      [ROLLBACK]: () => json({ ...SETTINGS, version: 1 }),
     });
     const user = userEvent.setup();
     renderWithProviders(<BrandingSettingsPage />);
 
     const one = await screen.findByRole("listitem", { name: "Version 1" });
-    await user.click(within(one).getByRole("button", { name: "Use this version" }));
-    const dialog = screen.getByRole("dialog", { name: "Use version 1 again?" });
-    await user.click(within(dialog).getByRole("button", { name: "Use this version" }));
+    await user.click(within(one).getByRole("button", { name: "Make live" }));
+    const dialog = screen.getByRole("dialog", { name: "Make version 1 live?" });
+    expect(dialog).toHaveTextContent("Nothing is deleted");
+    await user.click(within(dialog).getByRole("button", { name: "Make live" }));
 
-    expect(
-      await screen.findByText("Version 1 is in use again (saved as version 4)."),
-    ).toBeInTheDocument();
-    expect(await backend.calls(ROLLBACK)[0].json()).toEqual({ change_note: "Back to version 1" });
-    const four = await screen.findByRole("listitem", { name: "Version 4" });
-    expect(within(four).getByText("In use")).toBeInTheDocument();
-    expect(within(four).getByText(/back to version 1/)).toBeInTheDocument();
+    expect(await screen.findByText("Version 1 is live again.")).toBeInTheDocument();
+    expect(backend.calls(ROLLBACK)).toHaveLength(1);
+    // no new version: version 1 itself is marked live now
+    const liveOne = await screen.findByRole("listitem", { name: "Version 1" });
+    await waitFor(() => expect(within(liveOne).getByText("Live")).toBeInTheDocument());
+    expect(screen.queryByRole("listitem", { name: "Version 4" })).toBeNull();
   });
 
   it("shows the backend's message when going back fails", async () => {
@@ -125,10 +110,8 @@ describe("Branding history", () => {
     renderWithProviders(<BrandingSettingsPage />);
 
     const one = await screen.findByRole("listitem", { name: "Version 1" });
-    await user.click(within(one).getByRole("button", { name: "Use this version" }));
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Use this version" }),
-    );
+    await user.click(within(one).getByRole("button", { name: "Make live" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Make live" }));
 
     expect(await screen.findByText("Your role is not allowed to do this.")).toBeInTheDocument();
   });

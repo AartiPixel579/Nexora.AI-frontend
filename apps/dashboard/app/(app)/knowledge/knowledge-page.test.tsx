@@ -1,4 +1,4 @@
-/** Knowledge (F03): add, review, watch the status, new version, delete, roles. */
+/** Knowledge (F03): add, review, watch the status, new version, roles. (Delete: knowledge-history.test.tsx) */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -432,25 +432,6 @@ describe("Knowledge page", () => {
     expect(
       await backend.calls("POST /api/core/v1/knowledge-sources/s1/new-version")[0].json(),
     ).toEqual({ object_key: "obj-2" });
-  });
-
-  it("deletes after confirming", async () => {
-    const backend = mockFetch({
-      ...sessionAs("owner"),
-      [LIST]: () => page([source({ status: "ready" })]),
-      "DELETE /api/core/v1/knowledge-sources/s1": () => json(source({ status: "deleting" }), 202),
-    });
-    const user = userEvent.setup();
-    renderWithProviders(<KnowledgePage />);
-
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
-    await user.click(within(row).getByRole("button", { name: "Delete" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent(/cannot be undone/);
-    await user.click(screen.getByRole("button", { name: "Delete source" }));
-
-    await waitFor(() =>
-      expect(backend.calls("DELETE /api/core/v1/knowledge-sources/s1")).toHaveLength(1),
-    );
   });
 
   it("filters by status", async () => {
