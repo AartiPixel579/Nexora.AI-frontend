@@ -10,7 +10,7 @@
  */
 import { useMemo, useState, type FormEvent } from "react";
 
-import type { TenantSettings, UpdateTenantSettings } from "@/lib/api";
+import type { Language, TenantSettings, UpdateTenantSettings } from "@/lib/api";
 import { ApiError, errorMessage, type FieldErrors } from "@/lib/errors";
 import { useUpdateSettings } from "@/lib/settings";
 
@@ -35,8 +35,9 @@ type Draft = {
   chatbot_name: string;
   welcome_message: string;
   tagline: string;
-  languages: string[];
-  default_language: string;
+  languages: Language[];
+  /** "" while no language is ticked (the form then cannot be saved) */
+  default_language: Language | "";
   /** undefined = keep the saved logo; null = remove it; a key = the newly uploaded one */
   logo_object_key: string | null | undefined;
   logoPreview: string | null;
@@ -73,7 +74,7 @@ export function buildChange(
   }
   if (sections.includes("languages")) {
     change.languages = draft.languages;
-    change.default_language = draft.default_language;
+    if (draft.default_language) change.default_language = draft.default_language;
   }
   return change;
 }
@@ -123,7 +124,8 @@ export function BrandingForm({
   }
   if (showLanguages) {
     if (draft.languages.length === 0) problems.push("languages");
-    if (!draft.languages.includes(draft.default_language)) problems.push("default_language");
+    if (!draft.default_language || !draft.languages.includes(draft.default_language))
+      problems.push("default_language");
   }
 
   function set<K extends keyof Draft>(field: K, value: Draft[K]) {

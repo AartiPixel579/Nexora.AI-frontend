@@ -1,84 +1,60 @@
 "use client";
 
-/** Which languages the chatbot speaks, and which one it starts in (F02). */
-import { useId, useState } from "react";
+/** Which languages the chatbot speaks, and which one it starts in (F02, decision 0030). */
+import { useId } from "react";
 
-import { Button } from "../ui";
+import type { Language } from "@/lib/api";
 
-/** Shown as tick boxes; any other code (e.g. "pt-BR") can be added below. */
-export const COMMON_LANGUAGES: Record<string, string> = {
+/** The only languages the chatbot speaks (decision 0030); the backend refuses any other. */
+export const SUPPORTED_LANGUAGES: Record<Language, string> = {
   en: "English",
   hi: "Hindi",
-  bn: "Bengali",
-  ta: "Tamil",
-  te: "Telugu",
-  mr: "Marathi",
-  gu: "Gujarati",
-  kn: "Kannada",
-  ml: "Malayalam",
-  pa: "Punjabi",
-  ur: "Urdu",
-  ar: "Arabic",
+  de: "German",
   es: "Spanish",
   fr: "French",
-  de: "German",
 };
 
-/** Same rule as the backend: "en", "hin" or "pt-BR". */
-const LANGUAGE_CODE = /^[a-zA-Z]{2,3}(-[a-zA-Z]{2})?$/;
+const CODES = Object.keys(SUPPORTED_LANGUAGES) as Language[];
 
 export function languageName(code: string): string {
-  return COMMON_LANGUAGES[code] ?? code;
+  return SUPPORTED_LANGUAGES[code as Language] ?? code;
 }
 
 type Props = {
-  languages: string[];
-  defaultLanguage: string;
-  onChange: (languages: string[], defaultLanguage: string) => void;
+  languages: Language[];
+  defaultLanguage: Language | "";
+  onChange: (languages: Language[], defaultLanguage: Language | "") => void;
   disabled?: boolean;
   errors?: { languages?: string; default_language?: string };
 };
 
 export function LanguagesField({ languages, defaultLanguage, onChange, disabled, errors }: Props) {
   const selectId = useId();
-  const otherId = useId();
-  const [other, setOther] = useState("");
-  const [otherError, setOtherError] = useState<string | null>(null);
 
-  const choices = [...Object.keys(COMMON_LANGUAGES), ...languages].filter(
-    (code, index, all) => all.indexOf(code) === index,
-  );
-
-  function toggle(code: string, on: boolean) {
-    const next = on ? [...languages, code] : languages.filter((item) => item !== code);
+  function toggle(code: Language, on: boolean) {
+    // Kept in the list's order, so the request does not depend on the clicking order
+    const next = CODES.filter((item) => (item === code ? on : languages.includes(item)));
     // The default must stay one of the chosen languages
-    const nextDefault = next.includes(defaultLanguage) ? defaultLanguage : (next[0] ?? "");
+    const nextDefault =
+      defaultLanguage && next.includes(defaultLanguage) ? defaultLanguage : (next[0] ?? "");
     onChange(next, nextDefault);
-  }
-
-  function addOther() {
-    const code = other.trim();
-    if (!LANGUAGE_CODE.test(code)) {
-      setOtherError('Use a language code like "pt" or "pt-BR".');
-      return;
-    }
-    setOtherError(null);
-    setOther("");
-    if (!languages.includes(code)) toggle(code, true);
   }
 
   return (
     <fieldset className="flex flex-col gap-4" disabled={disabled}>
       <legend className="mb-2 text-sm font-medium text-slate-700">Languages</legend>
+      <p className="text-xs text-slate-500">
+        The chatbot speaks these five languages. Tick the ones your visitors use.
+      </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {choices.map((code) => (
+        {CODES.map((code) => (
           <label key={code} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={languages.includes(code)}
               onChange={(event) => toggle(code, event.target.checked)}
             />
-            {languageName(code)} <span className="text-slate-400">({code})</span>
+            {SUPPORTED_LANGUAGES[code]} <span className="text-slate-400">({code})</span>
           </label>
         ))}
       </div>
@@ -87,25 +63,6 @@ export function LanguagesField({ languages, defaultLanguage, onChange, disabled,
       ) : null}
       {errors?.languages ? <p className="text-sm text-red-700">{errors.languages}</p> : null}
 
-      <div className="flex items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={otherId} className="text-sm text-slate-700">
-            Other language code
-          </label>
-          <input
-            id={otherId}
-            value={other}
-            placeholder="pt-BR"
-            onChange={(event) => setOther(event.target.value)}
-            className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <Button type="button" variant="secondary" onClick={addOther} disabled={!other.trim()}>
-          Add
-        </Button>
-      </div>
-      {otherError ? <p className="text-sm text-red-700">{otherError}</p> : null}
-
       <div className="flex flex-col gap-1">
         <label htmlFor={selectId} className="text-sm font-medium text-slate-700">
           Default language
@@ -113,12 +70,12 @@ export function LanguagesField({ languages, defaultLanguage, onChange, disabled,
         <select
           id={selectId}
           value={defaultLanguage}
-          onChange={(event) => onChange(languages, event.target.value)}
+          onChange={(event) => onChange(languages, event.target.value as Language)}
           className="w-60 rounded-md border border-slate-300 px-3 py-2 text-sm"
         >
           {languages.map((code) => (
             <option key={code} value={code}>
-              {languageName(code)}
+              {SUPPORTED_LANGUAGES[code]}
             </option>
           ))}
         </select>

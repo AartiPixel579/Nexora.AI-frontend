@@ -16,6 +16,8 @@ export type Role = CoreSchemas["Role"];
 export type User = CoreSchemas["User"];
 export type SourcePreview = CoreSchemas["SourcePreview"];
 export type TenantSettings = CoreSchemas["TenantSettings"];
+/** The five languages the chatbot speaks (decision 0030) */
+export type Language = CoreSchemas["Language"];
 export type UpdateTenantSettings = CoreSchemas["UpdateTenantSettingsRequest"];
 export type ApiKey = CoreSchemas["ApiKey"];
 export type ApiKeyType = CoreSchemas["ApiKeyType"];
