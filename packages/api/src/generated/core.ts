@@ -1197,6 +1197,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the bell shows for the logged-in user
+         * @description Roles: all logged-in users; each sees what fits their role and their own things.
+         *     - To do (always counted until handled): owner, admin - sources waiting for approval and
+         *       requests waiting (make an older version live, delete); owner, admin,
+         *       knowledge_editor - learned answers waiting for review.
+         *     - News (counted until marked as read): what happened in the last 30 days to the
+         *       versions you added and the requests you made (approved, rejected, ready, failed),
+         *       except what you decided yourself.
+         *     `count` is the number on the bell; `items` the newest 20, newest first.
+         */
+        get: operations["notifications_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all news as read
+         * @description Roles: all logged-in users. Only news is marked; things to do stay until handled.
+         */
+        post: operations["notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/audit-events": {
         parameters: {
             query?: never;
@@ -2058,6 +2105,25 @@ export interface components {
             /** Format: date-time */
             period_end: string;
             allowed: boolean;
+        };
+        Notification: {
+            /** @description Stable id of what it is about (e.g. a request), for lists. */
+            id: string;
+            /** @enum {string} */
+            kind: "source_waiting" | "request_waiting" | "candidate_waiting" | "version_approved" | "version_rejected" | "version_ready" | "version_failed" | "request_approved" | "request_rejected";
+            /** @description Ready to show, e.g. 'Your "Price list" (version 2) was approved by Asha (Owner).' */
+            text: string;
+            /** @description The dashboard page to open, e.g. /knowledge?status=pending. */
+            link: string;
+            /** Format: date-time */
+            at: string;
+            /** @description Always true for things to do; for news, newer than the last "mark as read". */
+            unread: boolean;
+        };
+        Notifications: {
+            /** @description The number on the bell (things to do + unread news). */
+            count: number;
+            items: components["schemas"]["Notification"][];
         };
         AnalyticsSummary: {
             messages: number;
@@ -3861,6 +3927,46 @@ export interface operations {
             };
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
+        };
+    };
+    notifications_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bell. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+        };
+    };
+    notifications_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked as read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotAuthenticated"];
         };
     };
     internal_audit_events: {

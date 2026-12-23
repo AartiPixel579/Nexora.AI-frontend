@@ -14,6 +14,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { PAGE_SIZE, api, type CandidateStatus, type KnowledgeCandidate } from "./api";
 import { unwrap } from "./errors";
 import { SOURCES_KEY } from "./knowledge";
+import { NOTIFICATIONS_KEY } from "./notifications";
 
 export const CANDIDATES_KEY = ["knowledge-candidates"] as const;
 
@@ -79,6 +80,7 @@ function useRefresh() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: CANDIDATES_KEY }),
       queryClient.invalidateQueries({ queryKey: SOURCES_KEY }),
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
     ]);
 }
 

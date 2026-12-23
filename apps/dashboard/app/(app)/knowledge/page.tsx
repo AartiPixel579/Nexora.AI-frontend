@@ -2,7 +2,8 @@
 
 /** Knowledge (F03): add websites and documents, review them and watch them get ready. */
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useId, useState } from "react";
 
 import { AddSourceForm } from "@/components/knowledge/AddSourceForm";
 import { SourceList } from "@/components/knowledge/SourceList";
@@ -20,20 +21,36 @@ export default function KnowledgePage() {
   if (!can("viewSources")) {
     return <FormMessage kind="error">Your role has no access to knowledge sources.</FormMessage>;
   }
+  const props = {
+    canEdit: can("editSources"),
+    canReview: can("reviewSources"),
+    canReviewCandidates: can("reviewCandidates"),
+  };
+  // ?status=pending (from the notification bell) reads search params: needs Suspense
   return (
-    <Knowledge
-      canEdit={can("editSources")}
-      canReview={can("reviewSources")}
-      canReviewCandidates={can("reviewCandidates")}
-    />
+    <Suspense fallback={<Knowledge {...props} initialStatus="" />}>
+      <KnowledgeFromUrl {...props} />
+    </Suspense>
   );
+}
+
+function KnowledgeFromUrl(props: KnowledgeProps) {
+  const wanted = useSearchParams()?.get("status") ?? "";
+  const status = wanted in STATUS_INFO ? (wanted as KnowledgeSourceStatus) : "";
+  // A new ?status= (e.g. a click in the bell while already here) starts the list again
+  return <Knowledge key={status} {...props} initialStatus={status} />;
 }
 
 type KnowledgeProps = { canEdit: boolean; canReview: boolean; canReviewCandidates: boolean };
 
-function Knowledge({ canEdit, canReview, canReviewCandidates }: KnowledgeProps) {
+function Knowledge({
+  canEdit,
+  canReview,
+  canReviewCandidates,
+  initialStatus,
+}: KnowledgeProps & { initialStatus: KnowledgeSourceStatus | "" }) {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<KnowledgeSourceStatus | "">("");
+  const [status, setStatus] = useState<KnowledgeSourceStatus | "">(initialStatus);
   const [type, setType] = useState<KnowledgeSourceType | "">("");
   const statusId = useId();
   const typeId = useId();

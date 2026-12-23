@@ -23,6 +23,7 @@ import {
 } from "./api";
 import { ApiError, unwrap } from "./errors";
 import { formatDate } from "./format";
+import { NOTIFICATIONS_KEY } from "./notifications";
 import { roleLabel } from "./team";
 import { putToStorage } from "./upload";
 
@@ -147,7 +148,12 @@ export async function uploadDocument(file: File): Promise<string> {
 
 function useRefreshSources() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
+  // The bell counts waiting sources and requests too: refresh it at once
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: SOURCES_KEY }),
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+    ]);
 }
 
 export type NewSource =
