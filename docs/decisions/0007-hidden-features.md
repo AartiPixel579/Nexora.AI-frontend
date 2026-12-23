@@ -4,6 +4,7 @@
 - **Backend decision:** 0031 (`HIDDEN_FEATURES` on core)
 
 ## Decision
+
 - The dashboard reads `hidden_features` from `GET /v1/auth/me`; nothing is configured on Vercel.
 - A hidden feature takes its permissions away from every role (`lib/roles.ts`,
   `HIDDEN_PERMISSIONS`): `forms` → Forms pages and link; `learned_answers` → Learned answers

@@ -4,6 +4,7 @@
 - **Backend decision:** 0030 (core accepts only en, hi, de, es, fr)
 
 ## Decision
+
 - Branding → Languages shows five tick boxes: English, Hindi, German, Spanish, French. The
   "Other language code" box is gone.
 - The list lives in `components/branding/LanguagesField.tsx` (`SUPPORTED_LANGUAGES`); the type
