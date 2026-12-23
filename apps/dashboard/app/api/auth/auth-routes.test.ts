@@ -252,3 +252,52 @@ describe("POST /api/auth/logout", () => {
     expect(refreshCookie(response)).toContain("Max-Age=0");
   });
 });
+
+describe("POST /api/auth/change-password", () => {
+  it("passes the login on and keeps the new refresh token in the cookie only", async () => {
+    const backend = mockFetch({
+      "POST /v1/auth/change-password": () =>
+        json({ access: "access-2", refresh: "refresh-2", user: USER }),
+    });
+    const { POST: changePassword } = await import("./change-password/route");
+
+    const response = await changePassword(
+      authRequest("/api/auth/change-password", {
+        body: { current_password: "Old#Pass1", new_password: "New#Pass1" },
+        authorization: "Bearer access-1",
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toEqual({ access: "access-2", user: USER });
+    expect(refreshCookie(response)).toContain("HttpOnly");
+    const sent = backend.calls("POST /v1/auth/change-password")[0];
+    expect(sent.headers.get("authorization")).toBe("Bearer access-1");
+  });
+
+  it("passes the backend's field errors on", async () => {
+    mockFetch({
+      "POST /v1/auth/change-password": () =>
+        apiError(400, "validation_error", { current_password: ["The current password is wrong."] }),
+    });
+    const { POST: changePassword } = await import("./change-password/route");
+
+    const response = await changePassword(
+      authRequest("/api/auth/change-password", { body: {}, authorization: "Bearer a" }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("refuses requests from other websites", async () => {
+    const { POST: changePassword } = await import("./change-password/route");
+
+    const response = await changePassword(
+      authRequest("/api/auth/change-password", { body: {}, origin: "https://evil.test" }),
+    );
+
+    expect(response.status).toBe(403);
+  });
+});

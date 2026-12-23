@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { PasswordChecklist } from "@/components/PasswordChecklist";
 import { Button, Card, FormMessage, TextField } from "@/components/ui";
 import { useAuth, type RegisterInput } from "@/lib/auth";
 import { ApiError, errorMessage, type FieldErrors } from "@/lib/errors";
+import { passwordMeetsRules } from "@/lib/password";
 
 const EMPTY: RegisterInput = { company_name: "", name: "", email: "", password: "" };
 
@@ -41,7 +43,8 @@ export function SignupForm() {
     }
   }
 
-  const complete = Object.values(form).every((value) => value.trim() !== "");
+  const complete =
+    Object.values(form).every((value) => value.trim() !== "") && passwordMeetsRules(form.password);
 
   return (
     <Card title="Create your company account">
@@ -80,9 +83,10 @@ export function SignupForm() {
           minLength={8}
           value={form.password}
           error={fieldErrors.password}
-          hint="At least 8 characters, not too similar to your name or email."
+          hint="Not a common password, and not like your name or email."
           onChange={(event) => update("password", event.target.value)}
         />
+        <PasswordChecklist password={form.password} />
         <Button type="submit" disabled={busy || !complete}>
           {busy ? "Creating account…" : "Create account"}
         </Button>

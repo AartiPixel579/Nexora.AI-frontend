@@ -21,6 +21,7 @@ export const OWNER = {
   email: "asha@acme.test",
   name: "Asha",
   role: "owner" as const,
+  must_change_password: false,
   tenant: { id: "22222222-2222-2222-2222-222222222222", name: "Acme" },
 };
 

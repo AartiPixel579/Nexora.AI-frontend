@@ -1,6 +1,9 @@
 "use client";
 
-/** Team (backend B10): the company's dashboard users, their roles, add and deactivate. */
+/**
+ * Team (backend B10): the company's dashboard users, their roles, add, deactivate, and
+ * (decision 0029) reset a password and reactivate.
+ */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PAGE_SIZE, api, type Role } from "./api";
@@ -41,6 +44,15 @@ export function canManage(
   teammate: { id: string; role: Role; is_active: boolean },
 ): boolean {
   if (!me || me.id === teammate.id || !teammate.is_active) return false;
+  return teammate.role !== "owner" || me.role === "owner";
+}
+
+/** May this user reactivate that deactivated teammate? (owners only by owners) */
+export function canReactivate(
+  me: { id: string; role: Role } | null | undefined,
+  teammate: { id: string; role: Role; is_active: boolean },
+): boolean {
+  if (!me || me.id === teammate.id || teammate.is_active) return false;
   return teammate.role !== "owner" || me.role === "owner";
 }
 
@@ -99,6 +111,31 @@ export function useDeactivate() {
       const result = await api.DELETE("/v1/users/{id}", { params: { path: { id } } });
       if (!result.response.ok) unwrap(result);
     },
+    onSettled: refresh,
+  });
+}
+
+/** Set a temporary password: the teammate is logged out and must choose their own. */
+export function useResetPassword() {
+  const refresh = useRefreshTeam();
+  return useMutation({
+    mutationFn: async ({ id, password }: { id: string; password: string }) => {
+      const result = await api.POST("/v1/users/{id}/reset-password", {
+        params: { path: { id } },
+        body: { password },
+      });
+      if (!result.response.ok) unwrap(result);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** Give a deactivated teammate access again, with their old role. */
+export function useReactivate() {
+  const refresh = useRefreshTeam();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/v1/users/{id}/reactivate", { params: { path: { id } } })),
     onSettled: refresh,
   });
 }

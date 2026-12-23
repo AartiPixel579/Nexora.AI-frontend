@@ -124,6 +124,83 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Change your own name (profile)
+         * @description Roles: all logged-in users (decision 0029). Email and role are not changed here
+         *     (email: later, with a confirmation email; role: by an owner/admin on the Team page).
+         *     `403` while the user must still choose their own password.
+         */
+        patch: operations["auth_me_update"];
+        trace?: never;
+    };
+    "/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a new password (also after an owner/admin set one)
+         * @description Roles: all logged-in users (decision 0029). Needs the current password; the new one
+         *     follows the password rules (see RegisterRequest.password) and must differ from the
+         *     current one. Clears `must_change_password`. Every other login of this user is logged
+         *     out; this login gets a new token pair. Audit: `auth.password_changed`.
+         */
+        post: operations["auth_change_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a link to reset the password
+         * @description Public (decision 0029). Always `202` with the same message, whether or not the email
+         *     has an account, so nobody can find out which emails exist. Active users of active
+         *     companies get an email with a one-time link (1 hour) to
+         *     `{DASHBOARD_URL}/reset-password?uid=...&token=...`. At most 3 emails per address per
+         *     hour (more requests still answer 202, without an email) and 10 requests per IP
+         *     address per hour (`429 rate_limited`). Audit: `auth.password_reset_requested`.
+         */
+        post: operations["auth_forgot_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a new password with the link from the email
+         * @description Public (decision 0029). `uid` and `token` come from the link. The link works once and
+         *     for 1 hour; an invalid, used or expired link gives `400 validation_error` on `token`.
+         *     Clears `must_change_password` and logs the user out everywhere; then they log in.
+         *     Audit: `auth.password_reset`.
+         */
+        post: operations["auth_reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -143,7 +220,8 @@ export interface paths {
         /**
          * Create a user in the tenant
          * @description Roles: owner, admin. Only an `owner` may create another `owner`.
-         *     No email service yet: the admin sets the first password.
+         *     The admin sets a first password; it is temporary: the new user must choose their own
+         *     at the first login (`must_change_password`, decision 0029).
          */
         post: operations["users_create"];
         delete?: never;
@@ -184,6 +262,58 @@ export interface paths {
          *     The tenant must keep at least one active owner (`409 conflict` otherwise).
          */
         patch: operations["users_update"];
+        trace?: never;
+    };
+    "/v1/users/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a temporary password for a teammate
+         * @description Roles: owner, admin; only an `owner` may do it for an `owner` (decision 0029). The
+         *     password follows the password rules. The teammate is logged out everywhere and must
+         *     choose their own password at the next login (`must_change_password`). Not for
+         *     yourself (`409 conflict`: use /v1/auth/change-password). Audit: `user.password_reset`.
+         */
+        post: operations["users_reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a deactivated teammate access again
+         * @description Roles: owner, admin; only an `owner` may reactivate an `owner` (decision 0029). The
+         *     teammate keeps the role they had and logs in with their password (or an owner/admin
+         *     sets a temporary one). Already active: `200`, nothing changes. Audit:
+         *     `user.reactivated`.
+         */
+        post: operations["users_reactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/api-keys": {
@@ -1369,6 +1499,12 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
             is_active: boolean;
+            /**
+             * @description True after an owner/admin chose the password (new teammate, reset): until the user
+             *     chose their own, every endpoint except GET /v1/auth/me, change-password and logout
+             *     answers 403 (decision 0029).
+             */
+            must_change_password: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1384,7 +1520,43 @@ export interface components {
             email: string;
             name: string;
             role: components["schemas"]["Role"];
+            /** @description The dashboard shows "Choose a new password" first (decision 0029). */
+            must_change_password: boolean;
             tenant: components["schemas"]["TenantSummary"];
+        };
+        UpdateMeRequest: {
+            name: string;
+        };
+        ChangePasswordRequest: {
+            /** Format: password */
+            current_password: string;
+            /**
+             * Format: password
+             * @description Password rules as for RegisterRequest.password.
+             */
+            new_password: string;
+        };
+        ForgotPasswordRequest: {
+            /** Format: email */
+            email: string;
+        };
+        ResetPasswordRequest: {
+            /** @description From the link in the email. */
+            uid: string;
+            /** @description From the link in the email (one-time, 1 hour). */
+            token: string;
+            /**
+             * Format: password
+             * @description Password rules as for RegisterRequest.password.
+             */
+            new_password: string;
+        };
+        SetPasswordRequest: {
+            /**
+             * Format: password
+             * @description Temporary; password rules as for RegisterRequest.password.
+             */
+            password: string;
         };
         RegisterRequest: {
             company_name: string;
@@ -1393,7 +1565,9 @@ export interface components {
             email: string;
             /**
              * Format: password
-             * @description Password rules are set in B10.
+             * @description Password rules (decision 0029): at least 8 characters with an uppercase letter, a
+             *     lowercase letter, a number and a symbol; not a common password, not only digits,
+             *     not too similar to the email or name. The same rules apply to every new password.
              */
             password: string;
         };
@@ -1430,7 +1604,11 @@ export interface components {
             email: string;
             name: string;
             role: components["schemas"]["Role"];
-            /** Format: password */
+            /**
+             * Format: password
+             * @description Temporary (the new user must choose their own at the first login); password rules
+             *     as for RegisterRequest.password.
+             */
             password: string;
         };
         UpdateUserRequest: {
@@ -2421,6 +2599,110 @@ export interface operations {
             401: components["responses"]["NotAuthenticated"];
         };
     };
+    auth_me_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    auth_change_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed; new tokens for this login. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+        };
+    };
+    auth_forgot_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Request accepted (the same answer for every email). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    auth_reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+        };
+    };
     users_list: {
         parameters: {
             query?: {
@@ -2559,6 +2841,62 @@ export interface operations {
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    users_reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Temporary password set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    users_reactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user, active again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
         };
     };
     api_keys_list: {

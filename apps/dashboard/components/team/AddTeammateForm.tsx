@@ -1,16 +1,19 @@
 "use client";
 
-/** Add a teammate (B10): name, email, role and a first password (no email service yet). */
+/**
+ * Add a teammate (B10): name, email, role and a first password. That password is temporary:
+ * the teammate must choose their own at the first login (decision 0029).
+ */
 import { useState, type FormEvent } from "react";
 
 import type { Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ApiError, type FieldErrors } from "@/lib/errors";
+import { passwordMeetsRules } from "@/lib/password";
 import { ROLES, rolesYouCanGive, teamError, useAddTeammate } from "@/lib/team";
 
+import { PasswordChecklist } from "../PasswordChecklist";
 import { Button, FormMessage, TextField } from "../ui";
-
-const MIN_PASSWORD = 8;
 
 type Props = {
   onAdded: (name: string) => void;
@@ -28,7 +31,7 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
   const add = useAddTeammate();
   const allowed = rolesYouCanGive(user?.role);
 
-  const ready = name.trim() && email.trim() && password.length >= MIN_PASSWORD;
+  const ready = name.trim() && email.trim() && passwordMeetsRules(password);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -95,10 +98,11 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
         type="password"
         value={password}
         autoComplete="new-password"
-        hint={`At least ${MIN_PASSWORD} characters. Give it to your teammate yourself; they log in with their email and this password.`}
+        hint="A temporary password: give it to your teammate yourself. At their first login they must choose their own."
         error={fieldErrors.password}
         onChange={(event) => setPassword(event.target.value)}
       />
+      <PasswordChecklist password={password} />
       <div className="flex gap-2">
         <Button type="submit" disabled={add.isPending || !ready}>
           {add.isPending ? "Adding…" : "Add teammate"}

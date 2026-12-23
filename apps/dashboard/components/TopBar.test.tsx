@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { mockFetch } from "@/test/fetch-mock";
@@ -32,7 +32,19 @@ describe("TopBar", () => {
     renderWithProviders(<TopBar />);
 
     await screen.findByRole("button", { name: "Log out" });
-    const shown = screen.getAllByRole("link").map((link) => link.textContent);
+    const shown = within(screen.getByRole("navigation"))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
     expect(shown).toEqual(links);
+  });
+
+  it("links your name to your profile (every role)", async () => {
+    mockFetch(sessionAs("agent"));
+    renderWithProviders(<TopBar />);
+
+    expect(await screen.findByRole("link", { name: "Profile: Asha" })).toHaveAttribute(
+      "href",
+      "/settings/profile",
+    );
   });
 });
