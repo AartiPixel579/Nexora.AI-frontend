@@ -1,0 +1,33 @@
+/**
+ * Futuristic ambient backdrop with coordinate grid, drifting radial glows,
+ * and pulsing 4-point star sparkles at grid intersections.
+ */
+export function AmbientBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#060A14]"
+    >
+      <div className="nexora-grid-bg absolute inset-0 opacity-80 [mask-image:radial-gradient(ellipse_80%_70%_at_50%_20%,black_40%,transparent_100%)]" />
+      <div className="absolute -top-32 left-1/4 h-[420px] w-[420px] rounded-full bg-cyan-500/12 blur-[120px]" />
+      <div className="absolute top-1/3 -right-24 h-[380px] w-[380px] rounded-full bg-indigo-600/14 blur-[130px]" />
+      <div className="absolute -bottom-32 left-1/3 h-[340px] w-[340px] rounded-full bg-emerald-400/10 blur-[120px]" />
+      <Sparkle className="top-[14%] left-[18%]" delay="0s" />
+      <Sparkle className="top-[28%] right-[22%]" delay="1.2s" />
+      <Sparkle className="bottom-[22%] right-[14%]" delay="0.7s" />
+    </div>
+  );
+}
+
+function Sparkle({ className, delay }: { className: string; delay: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      style={{ animationDelay: delay }}
+      className={`animate-nexora-sparkle absolute h-4 w-4 text-cyan-300/80 ${className}`}
+      fill="currentColor"
+    >
+      <path d="M12 0L14.2 9.8L24 12L14.2 14.2L12 24L9.8 14.2L0 12L9.8 9.8L12 0Z" />
+    </svg>
+  );
+}

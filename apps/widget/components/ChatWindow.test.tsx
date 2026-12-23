@@ -75,6 +75,14 @@ describe("ChatWindow", () => {
     expect(new URL(api.calls(CONFIG)[0].url).searchParams.get("key")).toBe(KEY);
   });
 
+  it("keeps the message box readable on any page (its own white background and dark text)", async () => {
+    backend({ [CONFIG]: () => json(config) });
+    render(<ChatWindow publishableKey={KEY} embedded />);
+
+    const box = await screen.findByRole("textbox");
+    expect(box).toHaveClass("bg-white", "text-slate-900");
+  });
+
   it("asks a question: starts the conversation once, then sends with the key and token", async () => {
     const api = backend({
       [CONFIG]: () => json(config),

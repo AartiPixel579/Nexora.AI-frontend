@@ -1,1 +1,232 @@
 @import "tailwindcss";
+
+/*
+ * Nexora.AI Futuristic Dark Glassmorphism + Motion Design System
+ * Inspired by AI Website Motion (obsidian + neon cyan/lime/emerald glows)
+ * and AstraAI (deep space-navy + frosted glass + gradient typography).
+ */
+
+@keyframes nexora-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+
+@keyframes nexora-float-delayed {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes nexora-ripple {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes nexora-sparkle {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+
+@keyframes nexora-glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 22px rgba(56, 232, 255, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 36px rgba(56, 232, 255, 0.32),
+      inset 0 1px 0 rgba(56, 232, 255, 0.2);
+  }
+}
+
+@keyframes nexora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nexora-orb-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(24px, -18px) scale(1.06);
+  }
+  66% {
+    transform: translate(-18px, 14px) scale(0.96);
+  }
+}
+
+.animate-nexora-float {
+  animation: nexora-float 4.6s ease-in-out infinite;
+}
+
+.animate-nexora-float-delayed {
+  animation: nexora-float-delayed 3.8s ease-in-out 0.6s infinite;
+}
+
+.animate-nexora-ripple {
+  animation: nexora-ripple 3s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
+}
+
+.animate-nexora-sparkle {
+  animation: nexora-sparkle 4s ease-in-out infinite;
+}
+
+.animate-nexora-glow {
+  animation: nexora-glow-pulse 4s ease-in-out infinite;
+}
+
+.animate-nexora-fade-up {
+  animation: nexora-fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-nexora-orb {
+  animation: nexora-orb-drift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nexora-float,
+  .animate-nexora-float-delayed,
+  .animate-nexora-ripple,
+  .animate-nexora-sparkle,
+  .animate-nexora-glow,
+  .animate-nexora-fade-up,
+  .animate-nexora-orb {
+    animation: none !important;
+  }
+}
+
+/* Subtle futuristic coordinate grid */
+.nexora-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(56, 232, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 232, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Glassmorphic panel helper */
+.nexora-glass {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(9, 14, 26, 0.86) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 232, 255, 0.14);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/*
+ * Dark-mode semantic bridge for existing subpages (Knowledge, Analytics, Forms,
+ * Conversations, Team, Branding, API Keys) so every route stays crisp and legible
+ * without breaking any existing component classes or tests.
+ */
+.nexora-dark {
+  color-scheme: dark;
+}
+
+.nexora-dark :where(input, select, textarea):not(.nexora-preserve-light *) {
+  background-color: rgba(6, 10, 20, 0.72);
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.nexora-dark :where(input, select, textarea)::placeholder {
+  color: #64748b;
+}
+
+.nexora-dark :where(table, thead, tbody, tr, th, td) {
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.nexora-dark :where(thead) {
+  background-color: rgba(15, 23, 42, 0.85);
+}
+
+.nexora-dark .bg-white:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  background-color: rgba(13, 21, 36, 0.76);
+  backdrop-filter: blur(14px);
+}
+
+.nexora-dark .bg-slate-50:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  background-color: rgba(15, 23, 42, 0.58);
+}
+
+.nexora-dark .bg-slate-100:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  background-color: rgba(30, 41, 59, 0.65);
+}
+
+.nexora-dark .text-slate-900:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  color: #f8fafc;
+}
+
+.nexora-dark .text-slate-800:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  color: #e2e8f0;
+}
+
+.nexora-dark .text-slate-700:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  color: #cbd5e1;
+}
+
+.nexora-dark .text-slate-600:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  color: #94a3b8;
+}
+
+.nexora-dark .text-slate-500:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  color: #94a3b8;
+}
+
+.nexora-dark .border-slate-200:not(.nexora-preserve-light):not(.nexora-preserve-light *),
+.nexora-dark .border-slate-300:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
+  border-color: rgba(56, 232, 255, 0.14);
+}
+
+.nexora-dark .divide-slate-100 > :not(:last-child),
+.nexora-dark .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+.nexora-dark .text-indigo-700,
+.nexora-dark .text-indigo-600 {
+  color: #38e8ff;
+}
+
+.nexora-dark .bg-indigo-50\/50,
+.nexora-dark .bg-indigo-50 {
+  background-color: rgba(56, 232, 255, 0.08);
+}
+
+.nexora-dark .hover\:bg-slate-50:hover,
+.nexora-dark .hover\:bg-slate-100:hover {
+  background-color: rgba(56, 232, 255, 0.08);
+}

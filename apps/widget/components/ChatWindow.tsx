@@ -211,7 +211,7 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
           autoComplete="off"
           placeholder="Type your question…"
           onChange={(event) => setDraft(event.target.value)}
-          className="flex-1 rounded-full border border-slate-300 px-4 py-2 text-sm"
+          className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900"
         />
         <button
           type="submit"
