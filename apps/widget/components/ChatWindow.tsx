@@ -6,6 +6,10 @@
  *
  * The conversation starts with the first question; it is kept in the tab (sessionStorage),
  * so a reload keeps it. An expired conversation token simply starts a new conversation.
+ *
+ * The visitor's own messages are shown as they typed them. The server saves and uses only
+ * the masked text ("give me <PERSON_1> profile", decision 0009); showing that back to the
+ * person who wrote it helps nobody. Their own words stay in their own tab only.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
@@ -97,7 +101,9 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
     setDraft("");
     try {
       const { active, reply } = await ask(question, conversation);
-      const next = [...messages, reply.user, reply.answer];
+      // Their own words in their own bubble, not the server's masked copy
+      const own: ChatMessage = { ...reply.user, content: question };
+      const next = [...messages, own, reply.answer];
       setConversation(active);
       setMessages(next);
       saved.set(publishableKey, { conversation: active, messages: next });
