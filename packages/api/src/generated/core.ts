@@ -1160,6 +1160,8 @@ export interface paths {
          * List knowledge candidates (agent answers offered as knowledge)
          * @description Roles: owner, admin, knowledge_editor. Candidates are created automatically by
          *     `POST /v1/tickets/{id}/resolve`; there is no public create endpoint.
+         *     Every /v1/knowledge-candidates endpoint answers 404 while `learned_answers` is in
+         *     HIDDEN_FEATURES (decision 0031).
          */
         get: operations["knowledge_candidates_list"];
         put?: never;
@@ -1466,6 +1468,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description The languages the chatbot speaks (decision 0030): English, Hindi, German, Spanish,
+         *     French. Codes are sent in lower case ("EN" is accepted and saved as "en"); any other
+         *     code is refused (400). Settings saved before 0030 are shown inside this list ("en-IN"
+         *     as "en", others dropped; English if nothing is left).
+         * @enum {string}
+         */
+        Language: "en" | "hi" | "de" | "es" | "fr";
         ErrorBody: {
             /** @enum {string} */
             code: "validation_error" | "not_authenticated" | "permission_denied" | "not_found" | "method_not_allowed" | "conflict" | "unsupported_media_type" | "personal_data_detected" | "quota_exceeded" | "rate_limited" | "internal_error" | "service_unavailable";
@@ -1523,7 +1533,21 @@ export interface components {
             /** @description The dashboard shows "Choose a new password" first (decision 0029). */
             must_change_password: boolean;
             tenant: components["schemas"]["TenantSummary"];
+            /** @description Unfinished features switched off for everyone (decision 0031); the dashboard hides their pages, links and choices. Empty = everything shown. */
+            hidden_features: components["schemas"]["HiddenFeature"][];
         };
+        /**
+         * @description A feature that can be hidden with HIDDEN_FEATURES on core (decision 0031):
+         *     - forms: Forms pages hidden; the chatbot gets enabled_features.forms = false
+         *     - learned_answers: /v1/knowledge-candidates answers 404 (every role); no bell items;
+         *       enabled_features.learning = false
+         *     - human_handoff: enabled_features.human_handoff = false (no "talk to a person")
+         *     - agent_role, viewer_role: that role cannot be given (400 on role); people who
+         *       already have it keep it
+         *     Hidden flags are only shown as false: the company's saved choice is kept.
+         * @enum {string}
+         */
+        HiddenFeature: "forms" | "learned_answers" | "human_handoff" | "agent_role" | "viewer_role";
         UpdateMeRequest: {
             name: string;
         };
@@ -1729,9 +1753,9 @@ export interface components {
             chatbot_name: string;
             welcome_message: string;
             tagline: string | null;
-            languages: string[];
+            languages: components["schemas"]["Language"][];
             /** @description Must be one of `languages`. */
-            default_language: string;
+            default_language: components["schemas"]["Language"];
             enabled_features: components["schemas"]["EnabledFeatures"];
             crawl: components["schemas"]["CrawlSettings"];
             /** Format: date-time */
@@ -1748,8 +1772,10 @@ export interface components {
             chatbot_name?: string;
             welcome_message?: string;
             tagline?: string | null;
-            languages?: string[];
-            default_language?: string;
+            /** @description One or more of the supported languages (decision 0030), no duplicates. */
+            languages?: components["schemas"]["Language"][];
+            /** @description Must be one of `languages`. */
+            default_language?: components["schemas"]["Language"];
             enabled_features?: components["schemas"]["EnabledFeatures"];
             crawl?: components["schemas"]["CrawlSettings"];
         };
@@ -1784,8 +1810,8 @@ export interface components {
             chatbot_name: string;
             welcome_message: string;
             tagline: string | null;
-            languages: string[];
-            default_language: string;
+            languages: components["schemas"]["Language"][];
+            default_language: components["schemas"]["Language"];
             enabled_features: components["schemas"]["EnabledFeatures"];
             /**
              * @description The key's websites. The chat page lets only these websites show the chat bubble
@@ -2370,7 +2396,12 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description 403 permission_denied: the role or key type may not do this (or widget Origin not allowed). */
+        /**
+         * @description 403 permission_denied: the role or key type may not do this (or widget Origin not
+         *     allowed). Also for a dashboard login whose password was chosen by an owner/admin and
+         *     not yet replaced (access token with "pwd_change": true): "Choose your own password
+         *     first." on every endpoint (decision 0029, same answer as core).
+         */
         PermissionDenied: {
             headers: {
                 [name: string]: unknown;

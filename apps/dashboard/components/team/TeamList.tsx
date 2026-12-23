@@ -41,7 +41,7 @@ export function TeamList({ users }: { users: User[] }) {
   const deactivate = useDeactivate();
   const resetPassword = useResetPassword();
   const reactivate = useReactivate();
-  const allowed = rolesYouCanGive(me?.role);
+  const allowed = rolesYouCanGive(me?.role, me?.hidden_features);
 
   async function onRoleChange(teammate: User, role: Role) {
     setError(null);
@@ -163,7 +163,10 @@ export function TeamList({ users }: { users: User[] }) {
                       onChange={(event) => void onRoleChange(teammate, event.target.value as Role)}
                       className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
                     >
-                      {ROLES.filter((item) => allowed.includes(item.role)).map((item) => (
+                      {/* Their own role stays listed even when it is hidden (decision 0031) */}
+                      {ROLES.filter(
+                        (item) => allowed.includes(item.role) || item.role === teammate.role,
+                      ).map((item) => (
                         <option key={item.role} value={item.role}>
                           {item.label}
                         </option>

@@ -120,6 +120,43 @@ describe("BrandingForm", () => {
     });
   });
 
+  it("offers exactly the five supported languages and no other code (0030)", () => {
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["languages"]} />);
+
+    const boxes = screen.getAllByRole("checkbox").map((box) => box.closest("label")?.textContent);
+    expect(boxes).toEqual([
+      "English (en)",
+      "Hindi (hi)",
+      "German (de)",
+      "Spanish (es)",
+      "French (fr)",
+    ]);
+    expect(screen.queryByLabelText("Other language code")).not.toBeInTheDocument();
+  });
+
+  it("sends the languages in the list's order, whatever the clicking order", async () => {
+    const backend = mockFetch({ [PATCH]: () => json({ ...SETTINGS, version: 2 }) });
+    const user = userEvent.setup();
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["languages"]} />);
+
+    await user.click(screen.getByLabelText(/^French/));
+    await user.click(screen.getByLabelText(/^Hindi/));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(backend.calls(PATCH)).toHaveLength(1));
+    expect((await backend.calls(PATCH)[0].json()).languages).toEqual(["en", "hi", "fr"]);
+  });
+
+  it("cannot be saved with no language ticked", async () => {
+    const user = userEvent.setup();
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["languages"]} />);
+
+    await user.click(screen.getByLabelText(/^English/));
+
+    expect(screen.getByText("Choose at least one language.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("is read-only for roles that may not change settings", () => {
     renderForm(
       <BrandingForm settings={SETTINGS} canEdit={false} sections={["branding", "languages"]} />,
@@ -151,8 +188,8 @@ describe("buildChange", () => {
     chatbot_name: "Bot",
     welcome_message: "Hi",
     tagline: "  ",
-    languages: ["en"],
-    default_language: "en",
+    languages: ["en" as const],
+    default_language: "en" as const,
     logoPreview: null,
   };
 

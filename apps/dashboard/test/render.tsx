@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
+import type { HiddenFeature, TenantSettings } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 
 export function renderWithProviders(ui: ReactElement) {
@@ -22,10 +23,11 @@ export const OWNER = {
   name: "Asha",
   role: "owner" as const,
   must_change_password: false,
+  hidden_features: [] as HiddenFeature[],
   tenant: { id: "22222222-2222-2222-2222-222222222222", name: "Acme" },
 };
 
-export const SETTINGS = {
+export const SETTINGS: TenantSettings = {
   version: 1,
   display_name: "Acme",
   logo_url: null,
@@ -42,14 +44,17 @@ export const SETTINGS = {
 };
 
 /** Fake-backend answers for "already logged in as <role>" (refresh cookie works, /me). */
-export function sessionAs(role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer") {
+export function sessionAs(
+  role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer",
+  hiddenFeatures: HiddenFeature[] = [],
+) {
   return {
     "POST /api/auth/refresh": () =>
       new Response(JSON.stringify({ access: "access-1" }), {
         headers: { "content-type": "application/json" },
       }),
     "GET /api/core/v1/auth/me": () =>
-      new Response(JSON.stringify({ ...OWNER, role }), {
+      new Response(JSON.stringify({ ...OWNER, role, hidden_features: hiddenFeatures }), {
         headers: { "content-type": "application/json" },
       }),
   };

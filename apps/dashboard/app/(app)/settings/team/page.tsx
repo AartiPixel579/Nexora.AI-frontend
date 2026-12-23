@@ -10,7 +10,8 @@ import { Button, Card, FormMessage, Spinner } from "@/components/ui";
 import { PAGE_SIZE } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { usePermissions } from "@/lib/roles";
-import { ROLES, useTeam } from "@/lib/team";
+import { useAuth } from "@/lib/auth";
+import { ROLES, rolesYouCanGive, useTeam } from "@/lib/team";
 import { useFlash } from "@/lib/use-flash";
 
 export default function TeamPage() {
@@ -27,6 +28,9 @@ function Team() {
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useFlash<string>();
   const team = useTeam({ page, showDeactivated });
+  const { user } = useAuth();
+  // Hidden roles (decision 0031) are not explained either; the owner role always is
+  const shownRoles = rolesYouCanGive("owner", user?.hidden_features);
 
   return (
     <>
@@ -91,7 +95,7 @@ function Team() {
 
       <Card title="What each role can do">
         <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
-          {ROLES.map((item) => (
+          {ROLES.filter((item) => shownRoles.includes(item.role)).map((item) => (
             <div key={item.role} className="contents">
               <dt className="font-medium">{item.label}</dt>
               <dd className="text-slate-600">{item.can}</dd>
