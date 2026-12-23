@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { usePermissions, type Permission } from "@/lib/roles";
 
+import { NotificationBell } from "./NotificationBell";
 import { Button } from "./ui";
 
 /** Links shown in the top bar; `needs` hides a link from roles that cannot use the page. */
@@ -43,7 +44,10 @@ export function TopBar() {
             </Link>
           ))}
         </nav>
-        <span className="ml-auto text-sm text-slate-600">
+        <span className="ml-auto">
+          <NotificationBell />
+        </span>
+        <span className="text-sm text-slate-600">
           {user.name} · {user.role}
         </span>
         <Button variant="secondary" onClick={() => void logout()}>
