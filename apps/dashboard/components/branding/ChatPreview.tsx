@@ -12,7 +12,10 @@ export type PreviewBranding = Pick<
 export function ChatPreview({ branding }: { branding: PreviewBranding }) {
   const { colors } = branding;
   return (
-    <figure aria-label="Widget preview" className="flex flex-col items-end gap-3">
+    <figure
+      aria-label="Widget preview"
+      className="nexora-preserve-light flex flex-col items-end gap-3"
+    >
       <div
         className="w-72 overflow-hidden rounded-xl border border-slate-200 shadow-lg"
         style={{ backgroundColor: colors.background, color: colors.text }}

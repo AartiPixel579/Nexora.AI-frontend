@@ -8,7 +8,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <RequireAuth>
       <TopBar />
-      <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">{children}</main>
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8">{children}</main>
     </RequireAuth>
   );
 }
