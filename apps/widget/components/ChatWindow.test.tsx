@@ -149,6 +149,29 @@ describe("ChatWindow", () => {
     expect(screen.queryByText(/Fee schedule/)).not.toBeInTheDocument();
   });
 
+  it("shows the visitor's own words, not the server's masked copy", async () => {
+    backend({
+      [CONFIG]: () => json(config),
+      [START]: () => started(),
+      [SEND]: () =>
+        json({
+          // the server saved and used only the masked text (privacy, decision 0009)
+          user_message: message("user", "give me <PERSON_1> profile"),
+          answer: message("assistant", "Sorry, I don't have information about that yet."),
+          escalated: false,
+        }),
+    });
+    const user = userEvent.setup();
+    render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+    await user.type(screen.getByLabelText("Your question"), "give me aarti profile");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText(/I don't have information/)).toBeInTheDocument();
+    expect(screen.getByText("give me aarti profile")).toBeInTheDocument();
+    expect(screen.queryByText(/<PERSON_1>/)).not.toBeInTheDocument();
+  });
+
   it("keeps the question and shows the server's message when the answer fails", async () => {
     backend({
       [CONFIG]: () => json(config),
