@@ -24,9 +24,14 @@ export function TryIt() {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-5">
-      <h2 className="text-lg font-semibold">Try a chatbot</h2>
-      <label htmlFor={keyId} className="text-sm font-medium text-slate-700">
+    <section className="nexora-glass animate-nexora-fade-up flex flex-col gap-4 rounded-2xl p-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold text-white">Try a chatbot</h2>
+        <p className="text-xs text-slate-400">
+          Paste a publishable key to preview your branded assistant live.
+        </p>
+      </div>
+      <label htmlFor={keyId} className="text-sm font-medium text-slate-200">
         Publishable key (pk_…)
       </label>
       <input
@@ -34,27 +39,27 @@ export function TryIt() {
         value={key}
         onChange={(event) => setKey(event.target.value)}
         placeholder="pk_..."
-        className="rounded-md border border-slate-300 px-3 py-2 font-mono text-sm"
+        className="rounded-lg border border-white/15 bg-slate-950/70 px-3.5 py-2.5 font-mono text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/25 focus:outline-none"
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         {valid ? (
           <Link
             href={`/c/${encodeURIComponent(key.trim())}`}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+            className="inline-flex items-center rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-purple-500 px-5 py-2 text-sm font-semibold text-white shadow-[0_0_22px_rgba(34,211,238,0.35),0_0_18px_rgba(168,85,247,0.28)] transition-all hover:brightness-110"
           >
-            Open the chat page
+            Open the chat page →
           </Link>
         ) : null}
         <button
           type="button"
           onClick={showBubble}
           disabled={!valid || bubble}
-          className="rounded-md border border-slate-300 px-4 py-2 text-sm disabled:opacity-50"
+          className="rounded-full border border-white/20 bg-white/8 px-5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-cyan-400/45 hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {bubble ? "Bubble shown (bottom right)" : "Show the website bubble here"}
         </button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-400">
         The key&apos;s allowed domains must include this page&apos;s host (e.g. localhost).
       </p>
     </section>

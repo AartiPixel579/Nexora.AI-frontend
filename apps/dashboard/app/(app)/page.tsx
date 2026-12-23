@@ -1,9 +1,10 @@
 "use client";
 
-/** Dashboard home (F02): the chatbot as it looks now, and the next step to take. */
+/** Dashboard home (F02): futuristic AI command center, live widget preview, and next steps. */
 import Link from "next/link";
 
 import { BackendStatus } from "@/components/BackendStatus";
+import { NexoraBot } from "@/components/NexoraBot";
 import { ChatPreview } from "@/components/branding/ChatPreview";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { useApiKeys } from "@/lib/api-keys";
@@ -15,6 +16,27 @@ import { usePermissions } from "@/lib/roles";
 import { useTenantSettings } from "@/lib/settings";
 import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    title: "Connect Knowledge",
+    description: "Add websites, PDFs, or DOCX files and approve what your AI can cite.",
+    href: "/knowledge",
+  },
+  {
+    step: "02",
+    title: "Brand & Review",
+    description: "Customize your widget look and approve learned answers from your team.",
+    href: "/settings/branding",
+  },
+  {
+    step: "03",
+    title: "Deploy Anywhere",
+    description: "Generate a publishable key and drop the live widget onto your site.",
+    href: "/settings/api-keys",
+  },
+] as const;
+
 export default function HomePage() {
   const { user } = useAuth();
   const settings = useTenantSettings();
@@ -22,7 +44,55 @@ export default function HomePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Welcome, {user?.name}</h1>
+      {/* Hero command banner */}
+      <section className="nexora-glass animate-nexora-glow relative overflow-hidden rounded-3xl border-white/20 p-6 sm:p-8">
+        <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
+          <div className="flex max-w-xl flex-col gap-3">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-cyan-300/30 bg-white/8 px-3.5 py-1 text-xs font-medium text-cyan-100">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-cyan-300" fill="currentColor">
+                <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+              </svg>
+              AI Command Center
+            </span>
+            <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Welcome,{" "}
+              <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-purple-400 bg-clip-text text-transparent">
+                {user?.name}
+              </span>
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
+              Monitor your AI assistant, keep knowledge sources verified, and customize the live
+              chat experience for {user?.tenant.name ?? "your company"}.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/settings/branding"
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-purple-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(34,211,238,0.35),0_0_18px_rgba(168,85,247,0.28)] transition-all hover:brightness-110"
+              >
+                {canEdit ? "Customize Assistant" : "View Assistant"}
+                <span aria-hidden="true">→</span>
+              </Link>
+              <Link
+                href="/conversations"
+                className="inline-flex items-center rounded-full border border-white/20 bg-white/8 px-5 py-2.5 text-sm font-medium text-slate-100 backdrop-blur-md transition-colors hover:border-cyan-400/45 hover:bg-white/12"
+              >
+                View Conversations
+              </Link>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <NexoraBot
+              compact
+              bubbleText={
+                settings.data?.chatbot_name ? `${settings.data.chatbot_name} online` : "Hi! Can I help?"
+              }
+              subText={settings.data ? `v${settings.data.version} active` : "Ready"}
+            />
+          </div>
+        </div>
+      </section>
+
       {settings.isPending ? <Spinner /> : null}
       {settings.isError ? (
         <FormMessage kind="error">{errorMessage(settings.error)}</FormMessage>
@@ -39,18 +109,30 @@ export default function HomePage() {
           ) : null}
           <Card title="Your chatbot">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex flex-col gap-2 text-sm text-slate-700">
-                <p>
-                  <span className="font-medium">{settings.data.chatbot_name}</span> for{" "}
-                  {settings.data.display_name}
+              <div className="flex flex-col gap-3 text-sm text-slate-300">
+                <p className="text-base text-slate-100">
+                  <span className="font-semibold text-cyan-300">{settings.data.chatbot_name}</span>{" "}
+                  for {settings.data.display_name}
                 </p>
-                <p>Languages: {settings.data.languages.join(", ")}</p>
-                <p>Settings version {settings.data.version}</p>
+                <div className="flex flex-wrap gap-2">
+                  {settings.data.languages.map((lang) => (
+                    <span
+                      key={lang}
+                      className="rounded-full border border-white/15 bg-white/8 px-2.5 py-0.5 text-xs text-slate-200"
+                    >
+                      {lang}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-400">
+                  Languages: {settings.data.languages.join(", ")} · Settings version{" "}
+                  {settings.data.version}
+                </p>
                 <Link
                   href="/settings/branding"
-                  className="font-medium text-indigo-700 hover:underline"
+                  className="w-fit font-medium text-cyan-300 hover:text-cyan-200 hover:underline"
                 >
-                  {canEdit ? "Edit branding" : "View branding"}
+                  {canEdit ? "Edit branding" : "View branding"} →
                 </Link>
               </div>
               <ChatPreview branding={{ ...settings.data, logoUrl: settings.data.logo_url }} />
@@ -58,11 +140,38 @@ export default function HomePage() {
           </Card>
         </>
       ) : null}
-      <div className="grid gap-6 sm:grid-cols-2">
+
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <SourcesCard />
         <LearnedAnswersCard />
         <ApiKeysCard />
       </div>
+
+      {/* Step-by-step workflow strip */}
+      <section className="nexora-glass rounded-2xl border-white/18 p-6">
+        <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-lg font-semibold text-white">How Nexora Works</h2>
+          <p className="text-xs text-slate-400">Three steps from knowledge to live AI widget</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {WORKFLOW_STEPS.map((item) => (
+            <Link
+              key={item.step}
+              href={item.href}
+              className="group relative flex flex-col gap-2 rounded-xl border border-white/15 bg-white/[0.04] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/45 hover:bg-white/[0.08]"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/30 to-purple-500/30 font-mono text-xs font-semibold text-cyan-200 ring-1 ring-cyan-300/40">
+                {item.step}
+              </span>
+              <h3 className="text-sm font-semibold text-white group-hover:text-cyan-200">
+                {item.title}
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-300">{item.description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="text-sm">
         <BackendStatus />
       </div>
@@ -79,12 +188,16 @@ function SourcesCard() {
   if (!allowed) return null;
   return (
     <Card title="Knowledge">
-      <p className="text-sm text-slate-700">
-        {ready.data ?? "…"} ready · {pending.data ?? "…"} waiting for review
-      </p>
-      <Link href="/knowledge" className="text-sm font-medium text-indigo-700 hover:underline">
-        {pending.data && can("reviewSources") ? "Review sources" : "Manage sources"}
-      </Link>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-slate-300">
+          <span className="text-lg font-semibold text-emerald-300">{ready.data ?? "…"}</span> ready ·{" "}
+          <span className="text-lg font-semibold text-cyan-300">{pending.data ?? "…"}</span> waiting
+          for review
+        </p>
+        <Link href="/knowledge" className="text-sm font-medium text-cyan-300 hover:underline">
+          {pending.data && can("reviewSources") ? "Review sources" : "Manage sources"} →
+        </Link>
+      </div>
     </Card>
   );
 }
@@ -97,16 +210,18 @@ function LearnedAnswersCard() {
   if (!allowed) return null;
   return (
     <Card title="Learned answers">
-      <p className="text-sm text-slate-700">
-        {pending.data ?? "…"} {pending.data === 1 ? "answer" : "answers"} from agents waiting for
-        review
-      </p>
-      <Link
-        href="/knowledge/candidates"
-        className="text-sm font-medium text-indigo-700 hover:underline"
-      >
-        Review learned answers
-      </Link>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-slate-300">
+          <span className="text-lg font-semibold text-cyan-300">{pending.data ?? "…"}</span>{" "}
+          {pending.data === 1 ? "answer" : "answers"} from agents waiting for review
+        </p>
+        <Link
+          href="/knowledge/candidates"
+          className="text-sm font-medium text-cyan-300 hover:underline"
+        >
+          Review learned answers →
+        </Link>
+      </div>
     </Card>
   );
 }
@@ -123,15 +238,24 @@ function ApiKeysSummary() {
   const total = keys.data?.total;
   return (
     <Card title="API keys">
-      <p className="text-sm text-slate-700">
-        {total === undefined ? "…" : `${total} active ${total === 1 ? "key" : "keys"}`}
-      </p>
-      <Link
-        href="/settings/api-keys"
-        className="text-sm font-medium text-indigo-700 hover:underline"
-      >
-        {total === 0 ? "Create your first key" : "Manage keys"}
-      </Link>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-slate-300">
+          {total === undefined ? (
+            "…"
+          ) : (
+            <>
+              <span className="text-lg font-semibold text-emerald-300">{total}</span> active{" "}
+              {total === 1 ? "key" : "keys"}
+            </>
+          )}
+        </p>
+        <Link
+          href="/settings/api-keys"
+          className="text-sm font-medium text-cyan-300 hover:underline"
+        >
+          {total === 0 ? "Create your first key" : "Manage keys"} →
+        </Link>
+      </div>
     </Card>
   );
 }

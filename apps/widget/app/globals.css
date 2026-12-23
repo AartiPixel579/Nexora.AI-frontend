@@ -1,1 +1,87 @@
 @import "tailwindcss";
+
+@keyframes nexora-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+
+@keyframes nexora-ripple {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes nexora-sparkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+
+@keyframes nexora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-nexora-float {
+  animation: nexora-float 4.6s ease-in-out infinite;
+}
+
+.animate-nexora-ripple {
+  animation: nexora-ripple 3s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
+}
+
+.animate-nexora-sparkle {
+  animation: nexora-sparkle 4s ease-in-out infinite;
+}
+
+.animate-nexora-fade-up {
+  animation: nexora-fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nexora-float,
+  .animate-nexora-ripple,
+  .animate-nexora-sparkle,
+  .animate-nexora-fade-up {
+    animation: none !important;
+  }
+}
+
+.nexora-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(56, 232, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 232, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.nexora-glass {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(9, 14, 26, 0.86) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 232, 255, 0.16);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}

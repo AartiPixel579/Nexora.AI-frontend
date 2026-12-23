@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { AmbientBackdrop } from "@/components/AmbientBackdrop";
+
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -11,8 +13,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" className="dark">
+      <body className="relative min-h-screen bg-[#060A14] text-slate-100 antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+        <AmbientBackdrop />
         <Providers>{children}</Providers>
       </body>
     </html>
