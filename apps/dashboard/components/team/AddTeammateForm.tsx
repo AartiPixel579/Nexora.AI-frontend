@@ -29,7 +29,7 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const add = useAddTeammate();
-  const allowed = rolesYouCanGive(user?.role);
+  const allowed = rolesYouCanGive(user?.role, user?.hidden_features);
 
   const ready = name.trim() && email.trim() && passwordMeetsRules(password);
 

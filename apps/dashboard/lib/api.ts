@@ -13,6 +13,8 @@ export const api = createCoreClient(baseUrl, authFetch);
 
 export type Me = CoreSchemas["Me"];
 export type Role = CoreSchemas["Role"];
+/** An unfinished feature switched off on core (decision 0031) */
+export type HiddenFeature = CoreSchemas["HiddenFeature"];
 export type User = CoreSchemas["User"];
 export type SourcePreview = CoreSchemas["SourcePreview"];
 export type TenantSettings = CoreSchemas["TenantSettings"];

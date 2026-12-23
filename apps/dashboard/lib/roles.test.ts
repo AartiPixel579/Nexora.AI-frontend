@@ -25,6 +25,13 @@ describe("roleCan (same rules as the backend)", () => {
     expect(roleCan(role, "viewConversations")).toBe(role === "owner" || role === "agent");
   });
 
+  it("a hidden feature is allowed to nobody, not even the owner (decision 0031)", () => {
+    expect(roleCan("owner", "viewForms", ["forms"])).toBe(false);
+    expect(roleCan("owner", "manageForms", ["forms"])).toBe(false);
+    expect(roleCan("owner", "reviewCandidates", ["learned_answers"])).toBe(false);
+    expect(roleCan("owner", "viewSources", ["forms", "learned_answers"])).toBe(true);
+  });
+
   it("allows nothing without a user", () => {
     expect(roleCan(undefined, "viewSources")).toBe(false);
   });

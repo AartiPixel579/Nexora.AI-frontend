@@ -38,6 +38,25 @@ describe("TopBar", () => {
     expect(shown).toEqual(links);
   });
 
+  it("hides Forms and Learned answers when they are switched off (decision 0031)", async () => {
+    mockFetch(sessionAs("owner", ["forms", "learned_answers", "human_handoff"]));
+    renderWithProviders(<TopBar />);
+
+    await screen.findByRole("button", { name: "Log out" });
+    const shown = within(screen.getByRole("navigation"))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(shown).toEqual([
+      "Home",
+      "Knowledge",
+      "Conversations",
+      "Analytics",
+      "API keys",
+      "Team",
+      "Branding",
+    ]);
+  });
+
   it("links your name to your profile (every role)", async () => {
     mockFetch(sessionAs("agent"));
     renderWithProviders(<TopBar />);

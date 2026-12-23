@@ -6,7 +6,7 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { PAGE_SIZE, api, type Role } from "./api";
+import { PAGE_SIZE, api, type HiddenFeature, type Role } from "./api";
 import { ApiError, errorMessage, unwrap } from "./errors";
 
 export const TEAM_KEY = ["team"] as const;
@@ -32,10 +32,22 @@ export function roleLabel(role: Role): string {
   return ROLES.find((item) => item.role === role)?.label ?? role;
 }
 
-/** Only an owner may give (or take away) the owner role; same rule as the backend. */
-export function rolesYouCanGive(myRole: Role | undefined): Role[] {
-  const all = ROLES.map((item) => item.role);
-  return myRole === "owner" ? all : all.filter((role) => role !== "owner");
+/** Roles switched off on core (decision 0031): nobody can be given them. */
+const HIDDEN_ROLES: Partial<Record<HiddenFeature, Role>> = {
+  agent_role: "agent",
+  viewer_role: "viewer",
+};
+
+/** Only an owner may give (or take away) the owner role; same rule as the backend. Hidden
+ * roles (decision 0031) are never offered. */
+export function rolesYouCanGive(
+  myRole: Role | undefined,
+  hidden: readonly HiddenFeature[] = [],
+): Role[] {
+  const off = hidden.map((feature) => HIDDEN_ROLES[feature]);
+  return ROLES.map((item) => item.role).filter(
+    (role) => (myRole === "owner" || role !== "owner") && !off.includes(role),
+  );
 }
 
 /** May this user change or deactivate that teammate? (never yourself, owners only by owners) */

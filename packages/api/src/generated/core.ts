@@ -1160,6 +1160,8 @@ export interface paths {
          * List knowledge candidates (agent answers offered as knowledge)
          * @description Roles: owner, admin, knowledge_editor. Candidates are created automatically by
          *     `POST /v1/tickets/{id}/resolve`; there is no public create endpoint.
+         *     Every /v1/knowledge-candidates endpoint answers 404 while `learned_answers` is in
+         *     HIDDEN_FEATURES (decision 0031).
          */
         get: operations["knowledge_candidates_list"];
         put?: never;
@@ -1531,7 +1533,21 @@ export interface components {
             /** @description The dashboard shows "Choose a new password" first (decision 0029). */
             must_change_password: boolean;
             tenant: components["schemas"]["TenantSummary"];
+            /** @description Unfinished features switched off for everyone (decision 0031); the dashboard hides their pages, links and choices. Empty = everything shown. */
+            hidden_features: components["schemas"]["HiddenFeature"][];
         };
+        /**
+         * @description A feature that can be hidden with HIDDEN_FEATURES on core (decision 0031):
+         *     - forms: Forms pages hidden; the chatbot gets enabled_features.forms = false
+         *     - learned_answers: /v1/knowledge-candidates answers 404 (every role); no bell items;
+         *       enabled_features.learning = false
+         *     - human_handoff: enabled_features.human_handoff = false (no "talk to a person")
+         *     - agent_role, viewer_role: that role cannot be given (400 on role); people who
+         *       already have it keep it
+         *     Hidden flags are only shown as false: the company's saved choice is kept.
+         * @enum {string}
+         */
+        HiddenFeature: "forms" | "learned_answers" | "human_handoff" | "agent_role" | "viewer_role";
         UpdateMeRequest: {
             name: string;
         };

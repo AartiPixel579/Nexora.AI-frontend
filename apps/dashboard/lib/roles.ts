@@ -4,7 +4,7 @@
  * Who may do what in the dashboard (F02/F03). The backend checks the same rules on every
  * call; this file only decides which pages, links and buttons to show.
  */
-import type { Role } from "./api";
+import type { HiddenFeature, Role } from "./api";
 import { useAuth } from "./auth";
 
 const RULES = {
@@ -36,12 +36,23 @@ const RULES = {
 
 export type Permission = keyof typeof RULES;
 
-export function roleCan(role: Role | undefined, permission: Permission): boolean {
+/** Permissions a hidden feature takes away from every role (backend decision 0031). */
+const HIDDEN_PERMISSIONS: Partial<Record<HiddenFeature, readonly Permission[]>> = {
+  forms: ["viewForms", "manageForms"],
+  learned_answers: ["reviewCandidates"],
+};
+
+export function roleCan(
+  role: Role | undefined,
+  permission: Permission,
+  hidden: readonly HiddenFeature[] = [],
+): boolean {
+  if (hidden.some((feature) => HIDDEN_PERMISSIONS[feature]?.includes(permission))) return false;
   return role !== undefined && (RULES[permission] as readonly Role[]).includes(role);
 }
 
-/** can("manageApiKeys") for the logged-in user. */
+/** can("manageApiKeys") for the logged-in user (hidden features count as not allowed). */
 export function usePermissions(): (permission: Permission) => boolean {
   const { user } = useAuth();
-  return (permission) => roleCan(user?.role, permission);
+  return (permission) => roleCan(user?.role, permission, user?.hidden_features);
 }

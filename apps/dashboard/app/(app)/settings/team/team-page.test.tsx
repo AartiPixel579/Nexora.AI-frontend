@@ -60,6 +60,34 @@ describe("Team page", () => {
     expect(new URL(last.url).searchParams.has("is_active")).toBe(false);
   });
 
+  it("does not offer hidden roles, but a teammate keeps their own (decision 0031)", async () => {
+    const ARJUN = {
+      ...RIYA,
+      id: "44444444-4444-4444-4444-444444444444",
+      name: "Arjun",
+      role: "agent",
+    };
+    mockFetch({
+      ...sessionAs("owner", ["agent_role", "viewer_role"]),
+      [LIST]: () => page([ME, RIYA, ARJUN]),
+    });
+    renderWithProviders(<TeamPage />);
+
+    const riya = await screen.findByRole("combobox", { name: "Role of Riya" });
+    const offered = within(riya)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(offered).toEqual(["Owner", "Admin", "Knowledge editor"]);
+    const arjun = screen.getByRole("combobox", { name: "Role of Arjun" });
+    expect(arjun).toHaveValue("agent");
+    expect(screen.queryByText("Handles chats handed over to a person.")).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add teammate" }));
+    expect(screen.queryByRole("radio", { name: /^Agent/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /^Viewer/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Knowledge editor/ })).toBeInTheDocument();
+  });
+
   it("adds a teammate with a role and first password", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
