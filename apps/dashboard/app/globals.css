@@ -319,3 +319,26 @@ html.nexora-dark {
 .nexora-dark .border-amber-400 {
   border-color: rgba(251, 191, 36, 0.55);
 }
+
+/* File pickers ("Choose file"): a clear button in both themes (it was white on white) */
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nexora-dark input[type="file"] {
+  color: #cbd5e1;
+}
+
+.nexora-dark input[type="file"]::file-selector-button {
+  border-color: rgba(56, 232, 255, 0.35);
+  background-color: rgba(56, 232, 255, 0.12);
+  color: #e0f2fe;
+}

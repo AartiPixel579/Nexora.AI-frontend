@@ -67,7 +67,7 @@ export function LogoUpload({ previewUrl, onUploaded, onRemove, disabled }: Props
             void onFile(event.target.files?.[0]);
             event.target.value = ""; // choosing the same file again works too
           }}
-          className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm"
+          className="text-sm"
         />
         {previewUrl ? (
           <Button type="button" variant="secondary" onClick={onRemove} disabled={disabled || busy}>
