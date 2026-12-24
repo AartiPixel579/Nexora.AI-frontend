@@ -7,6 +7,8 @@
  * "languages". Only the shown fields are sent, always with expected_version, so two
  * people saving at the same time cannot silently overwrite each other (409).
  * Give it key={settings.version}: after a save it starts again from the new version.
+ * "Discard changes" puts back what is saved (the live version), without reloading the page;
+ * nothing is sent, and the chatbot never saw the unsaved changes.
  */
 import { useMemo, useState, type FormEvent } from "react";
 
@@ -131,6 +133,12 @@ export function BrandingForm({
     if (draft.languages.length === 0) problems.push("languages");
     if (!draft.default_language || !draft.languages.includes(draft.default_language))
       problems.push("default_language");
+  }
+
+  function discard() {
+    setDraft(draftFrom(settings));
+    setFieldErrors({});
+    setError(null);
   }
 
   function set<K extends keyof Draft>(field: K, value: Draft[K]) {
@@ -301,13 +309,23 @@ export function BrandingForm({
       </div>
 
       {canEdit ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             type="submit"
             disabled={update.isPending || problems.length > 0 || (!changed && !allowUnchanged)}
           >
             {update.isPending ? "Saving…" : submitLabel}
           </Button>
+          {changed ? (
+            <>
+              <Button variant="secondary" onClick={discard} disabled={update.isPending}>
+                Discard changes
+              </Button>
+              <span className="text-xs text-slate-500">
+                Not saved yet: visitors still see the saved version.
+              </span>
+            </>
+          ) : null}
         </div>
       ) : null}
     </form>

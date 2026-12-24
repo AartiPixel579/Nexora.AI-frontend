@@ -157,6 +157,29 @@ describe("BrandingForm", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("discards unsaved changes without saving or reloading", async () => {
+    const backend = mockFetch({ [PATCH]: () => json({ ...SETTINGS, version: 2 }) });
+    const user = userEvent.setup();
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding", "languages"]} />);
+    expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull(); // nothing yet
+
+    await user.clear(screen.getByLabelText("Chatbot name"));
+    await user.type(screen.getByLabelText("Chatbot name"), "Not this one");
+    await user.clear(screen.getByLabelText("Main colour"));
+    await user.type(screen.getByLabelText("Main colour"), "#000000");
+    await user.click(screen.getByLabelText(/^Hindi/));
+    expect(screen.getByText("Not saved yet: visitors still see the saved version.")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    expect(screen.getByLabelText("Chatbot name")).toHaveValue(SETTINGS.chatbot_name);
+    expect(screen.getByLabelText("Main colour")).toHaveValue(SETTINGS.colors.primary);
+    expect(screen.getByLabelText(/^Hindi/)).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
+    expect(backend.calls(PATCH)).toHaveLength(0); // nothing was sent
+  });
+
   it("is read-only for roles that may not change settings", () => {
     renderForm(
       <BrandingForm settings={SETTINGS} canEdit={false} sections={["branding", "languages"]} />,

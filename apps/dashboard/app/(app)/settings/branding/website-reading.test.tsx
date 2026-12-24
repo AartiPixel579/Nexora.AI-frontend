@@ -89,6 +89,26 @@ describe("Website reading", () => {
     expect(form.queryByRole("button", { name: "Save website reading" })).toBeNull();
   });
 
+  it("discards unsaved limits", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [CURRENT]: () => json(NOW),
+      [HISTORY]: noHistory,
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<BrandingSettingsPage />);
+    const form = await readingForm();
+    const depth = form.getByLabelText(/Depth/);
+
+    await user.clear(depth);
+    await user.type(depth, "3");
+    await user.click(form.getByRole("button", { name: "Discard changes" }));
+
+    expect(depth).toHaveValue(10);
+    expect(form.getByRole("button", { name: "Save website reading" })).toBeDisabled();
+    expect(backend.calls(PATCH)).toHaveLength(0);
+  });
+
   it("offers the latest version after someone else saved", async () => {
     mockFetch({
       ...sessionAs("owner"),
