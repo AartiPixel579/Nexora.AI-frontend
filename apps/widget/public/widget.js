@@ -6,8 +6,10 @@
  *   <script src="https://<widget host>/widget.js" data-key="pk_..." async></script>
  *
  * Optional: data-color="#4F46E5" (button colour), data-position="left" (default: right).
- * A round chat button appears in the corner; it opens the company's chat page
- * (/c/<key>?embed=1 on the widget host) in a small panel. Nothing else on the page is touched.
+ * A round button with a small robot appears in the corner; it opens the company's chat page
+ * (/c/<key>?embed=1 on the widget host) in a small panel. Nothing else on the page is touched
+ * (one <style> with "nexora-" names for the robot's gentle float and blink; none when the
+ * visitor's device asks for less motion).
  */
 (function () {
   "use strict";
@@ -31,8 +33,30 @@
   var side = script.getAttribute("data-position") === "left" ? "left" : "right";
   var chatUrl = host + "/c/" + encodeURIComponent(key) + "?embed=1";
 
+  // A small robot head: white shell, dark visor, warm eyes, antenna (Nexora's mascot)
   var CHAT_ICON =
-    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    '<svg class="nexora-robot" width="40" height="40" viewBox="0 0 64 64" aria-hidden="true">' +
+    '<line x1="32" y1="6" x2="32" y2="14" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/>' +
+    '<circle class="nexora-antenna" cx="32" cy="6" r="4" fill="#FBBF24"/>' +
+    '<rect x="5" y="27" width="7" height="16" rx="3.5" fill="#F97316"/>' +
+    '<rect x="52" y="27" width="7" height="16" rx="3.5" fill="#F97316"/>' +
+    '<rect x="9" y="13" width="46" height="40" rx="17" fill="#FFFFFF"/>' +
+    '<rect x="9" y="41" width="46" height="12" rx="6" fill="#E2E8F0" opacity="0.7"/>' +
+    '<rect x="15" y="20" width="34" height="23" rx="11" fill="#0B1120" stroke="#F97316" stroke-width="1.5"/>' +
+    '<g class="nexora-eyes">' +
+    '<circle cx="25" cy="31.5" r="4.5" fill="#F97316" stroke="#FDE68A" stroke-width="1"/>' +
+    '<circle cx="39" cy="31.5" r="4.5" fill="#F97316" stroke="#FDE68A" stroke-width="1"/>' +
+    '<circle cx="23.8" cy="30.2" r="1.4" fill="#FFFBEB"/>' +
+    '<circle cx="37.8" cy="30.2" r="1.4" fill="#FFFBEB"/>' +
+    "</g></svg>";
+  var MOTION =
+    "@keyframes nexora-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}" +
+    "@keyframes nexora-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(0.1)}}" +
+    "@keyframes nexora-glow{0%,100%{opacity:1}50%{opacity:0.45}}" +
+    ".nexora-robot{animation:nexora-float 3.2s ease-in-out infinite}" +
+    ".nexora-robot .nexora-eyes{transform-origin:32px 31.5px;animation:nexora-blink 4.5s infinite}" +
+    ".nexora-robot .nexora-antenna{animation:nexora-glow 2s ease-in-out infinite}" +
+    "@media (prefers-reduced-motion:reduce){.nexora-robot,.nexora-robot *{animation:none!important}}";
   var CLOSE_ICON =
     '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
@@ -48,14 +72,16 @@
   style(button, {
     position: "fixed",
     bottom: "20px",
-    width: "56px",
-    height: "56px",
+    width: "64px",
+    height: "64px",
     borderRadius: "50%",
-    border: "none",
-    background: color,
+    border: "3px solid #fff",
+    backgroundColor: color, // any CSS colour from data-color
+    backgroundImage: "linear-gradient(145deg, rgba(255,255,255,0.22), rgba(0,0,0,0.14))",
     color: "#fff",
     cursor: "pointer",
-    boxShadow: "0 6px 20px rgba(0,0,0,0.25)",
+    padding: "0",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.28)",
     zIndex: "2147483647",
     display: "flex",
     alignItems: "center",
@@ -66,7 +92,7 @@
   var panel = document.createElement("div");
   style(panel, {
     position: "fixed",
-    bottom: "88px",
+    bottom: "96px",
     width: "380px",
     height: "600px",
     maxWidth: "calc(100vw - 24px)",
@@ -113,6 +139,9 @@
   });
 
   function mount() {
+    var motion = document.createElement("style");
+    motion.textContent = MOTION;
+    document.head.appendChild(motion);
     document.body.appendChild(panel);
     document.body.appendChild(button);
   }
