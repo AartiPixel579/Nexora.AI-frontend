@@ -126,10 +126,23 @@ export function WebsiteReadingForm({ settings, canEdit, onSaved, onReload }: Pro
         </FormMessage>
       ) : null}
       {canEdit ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={disabled || !valid || !changed}>
             {update.isPending ? "Saving…" : "Save website reading"}
           </Button>
+          {changed ? (
+            <Button
+              variant="secondary"
+              disabled={update.isPending}
+              onClick={() => {
+                setDepth(String(settings.crawl.max_depth));
+                setPages(String(settings.crawl.max_pages));
+                setError(null);
+              }}
+            >
+              Discard changes
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </form>
