@@ -40,7 +40,8 @@ describe("AppShell", () => {
         "Branding",
       ],
     ],
-    ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms", "Branding"]],
+    // no Branding for knowledge editors (2026-12-24)
+    ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms"]],
     ["viewer", ["Home", "Knowledge", "Forms", "Analytics", "Branding"]],
     ["agent", ["Home", "Conversations", "Forms", "Branding"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {

@@ -131,15 +131,23 @@ describe("Branding history", () => {
     expect(await screen.findByText("Your role is not allowed to do this.")).toBeInTheDocument();
   });
 
-  it.each(["knowledge_editor", "agent", "viewer"] as const)(
-    "a %s does not see the history",
-    async (role) => {
-      const backend = mockFetch({ ...sessionAs(role), [CURRENT]: () => json(NOW) });
-      renderWithProviders(<BrandingSettingsPage />);
+  it("a knowledge editor does not see Branding at all", async () => {
+    const backend = mockFetch({ ...sessionAs("knowledge_editor"), [CURRENT]: () => json(NOW) });
+    renderWithProviders(<BrandingSettingsPage />);
 
-      expect(await screen.findByText("Branding")).toBeInTheDocument();
-      expect(screen.queryByText("History")).not.toBeInTheDocument();
-      expect(backend.calls(HISTORY)).toHaveLength(0);
-    },
-  );
+    expect(
+      await screen.findByText("Branding is managed by the owner and admins."),
+    ).toBeInTheDocument();
+    expect(backend.calls(CURRENT)).toHaveLength(0);
+    expect(backend.calls(HISTORY)).toHaveLength(0);
+  });
+
+  it.each(["agent", "viewer"] as const)("a %s does not see the history", async (role) => {
+    const backend = mockFetch({ ...sessionAs(role), [CURRENT]: () => json(NOW) });
+    renderWithProviders(<BrandingSettingsPage />);
+
+    expect(await screen.findByText("Branding")).toBeInTheDocument();
+    expect(screen.queryByText("History")).not.toBeInTheDocument();
+    expect(backend.calls(HISTORY)).toHaveLength(0);
+  });
 });
