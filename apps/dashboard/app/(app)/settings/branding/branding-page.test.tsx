@@ -38,6 +38,21 @@ const VERSIONS = [
 ];
 const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
 
+describe("Branding languages (hidden for now)", () => {
+  it("shows no Languages section", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [CURRENT]: () => json(NOW),
+      [HISTORY]: () => page(VERSIONS),
+    });
+    renderWithProviders(<BrandingSettingsPage />);
+
+    await screen.findByRole("listitem", { name: "Version 3" });
+    expect(screen.queryByRole("group", { name: "Languages" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^English/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Branding history", () => {
   it("lists every version, newest first, with who saved it and which one is in use", async () => {
     mockFetch({

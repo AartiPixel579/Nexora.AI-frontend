@@ -22,6 +22,11 @@ import { LogoUpload } from "./LogoUpload";
 
 export type BrandingSection = "branding" | "languages";
 
+/** Branding > Languages is hidden for now (the chatbot follows the visitor's language among
+ * the company's saved ones). Set to true to show the tick boxes again, in Branding and in
+ * onboarding. */
+export const LANGUAGES_SHOWN = false;
+
 const COLOR_LABELS = {
   primary: "Main colour",
   secondary: "Message bubble colour",

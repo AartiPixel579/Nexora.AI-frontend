@@ -2,7 +2,7 @@
 
 /** Settings > Branding (F02): change the branding and languages at any time. */
 
-import { BrandingForm } from "@/components/branding/BrandingForm";
+import { BrandingForm, LANGUAGES_SHOWN } from "@/components/branding/BrandingForm";
 import { BrandingHistory } from "@/components/branding/BrandingHistory";
 import { ShowSourcesForm } from "@/components/branding/ShowSourcesForm";
 import { WebsiteReadingForm } from "@/components/branding/WebsiteReadingForm";
@@ -29,7 +29,8 @@ export default function BrandingSettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Branding</h1>
         <p className="text-slate-600">
-          How your chatbot looks and which languages it speaks. Every save is kept as a version.
+          How your chatbot looks{LANGUAGES_SHOWN ? " and which languages it speaks" : ""}. Every
+          save is kept as a version.
         </p>
       </div>
       {savedVersion === settings.data.version ? (
@@ -41,7 +42,7 @@ export default function BrandingSettingsPage() {
           key={settings.data.version}
           settings={settings.data}
           canEdit={canEdit}
-          sections={["branding", "languages"]}
+          sections={LANGUAGES_SHOWN ? ["branding", "languages"] : ["branding"]}
           onSaved={(saved) => setSavedVersion(saved.version)}
           onReload={() => void settings.refetch()}
         />
