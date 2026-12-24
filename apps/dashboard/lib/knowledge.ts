@@ -4,7 +4,8 @@
  * Knowledge sources (F03, backend B13): websites and documents the chatbot answers from.
  *
  * Lifecycle: pending -> (approve) approved -> ingesting -> partially_ready -> ready | failed;
- *            pending -> (reject) rejected; any -> deleting -> removed.
+ *            pending -> (reject) rejected; any -> deleting -> deleted (restorable for 30
+ *            days, decision 0034) -> removed for good.
  * New version: partially_ready | ready | failed | rejected -> pending (version + 1).
  *
  * Fast-first (decision 0015): partially_ready means some pages are searchable already while
@@ -22,7 +23,7 @@ import {
   type SourceRequest,
 } from "./api";
 import { ApiError, unwrap } from "./errors";
-import { formatDate } from "./format";
+import { formatDate, formatDay } from "./format";
 import { NOTIFICATIONS_KEY } from "./notifications";
 import { roleLabel } from "./team";
 import { putToStorage } from "./upload";
@@ -318,7 +319,7 @@ export function useSourceVersions(id: string, page: number) {
 
 /**
  * Ask for a change that an owner or admin must approve, with the reason (decision 0027):
- * delete the source, or make an older version live again.
+ * delete the source, make an older version live again, or restore a deleted source (0034).
  */
 export function useAskChange() {
   const refresh = useRefreshSources(); // also refreshes the history (its key starts the same)
@@ -328,7 +329,7 @@ export function useAskChange() {
       ...body
     }: {
       id: string;
-      kind: "delete" | "restore";
+      kind: "delete" | "restore" | "undelete";
       version?: number;
       reason: string;
     }) =>
@@ -383,7 +384,39 @@ export function waitingRequest(source: KnowledgeSource): SourceRequest | null {
 
 /** What a request asks for, in words: "delete this source" / "make version 1 live again". */
 export function requestWhat(item: SourceRequest): string {
-  return item.kind === "delete" ? "delete this source" : `make version ${item.version} live again`;
+  if (item.kind === "delete") return "delete this source";
+  if (item.kind === "undelete") return "restore this deleted source";
+  return `make version ${item.version} live again`;
+}
+
+/** Restoring a deleted source (decision 0034): allowed now, by the backend's rule. */
+export function canRestore(source: KnowledgeSource): boolean {
+  return source.status === "deleted" && source.can_restore && !waitingRequest(source);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The line under a deleted source (decision 0034): until when it can be restored, or when it
+ * is removed for good. null for sources that are not deleted.
+ */
+export function restoreText(source: KnowledgeSource, now: Date = new Date()): string | null {
+  if (source.status === "deleting") {
+    return "Being deleted: the chatbot no longer uses it. Once this is done it can be restored for 30 days.";
+  }
+  if (source.status !== "deleted") return null;
+  if (source.can_restore && source.removed_after) {
+    const days = Math.max(
+      1,
+      Math.ceil((Date.parse(source.removed_after) - now.getTime()) / DAY_MS),
+    );
+    return `Can be restored until ${formatDay(source.removed_after)} (${days} ${
+      days === 1 ? "day" : "days"
+    } left). After that it is removed permanently.`;
+  }
+  return source.removed_after
+    ? `Cannot be restored. It is removed permanently on ${formatDay(source.removed_after)}.`
+    : "Cannot be restored (deleted before restoring was possible).";
 }
 
 /**
@@ -404,6 +437,9 @@ export function requestText(source: KnowledgeSource): string | null {
   }
   if (item.kind === "delete") {
     return `Deleted · ${asked} · Approved${when}${decider ? ` by ${decider}` : ""}`;
+  }
+  if (item.kind === "undelete") {
+    return `Restored · ${asked} · Approved${when}${decider ? ` by ${decider}` : ""}`;
   }
   return `Version ${item.version} made live again · ${asked} · Approved${when}${decider ? ` by ${decider}` : ""}`;
 }
