@@ -1,20 +1,21 @@
 "use client";
 
-/** First-time setup after signing up (F02): 1. branding, 2. languages. */
+/** First-time setup after signing up (F02): 1. branding, 2. languages (while shown). */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { BrandingForm } from "@/components/branding/BrandingForm";
+import { BrandingForm, LANGUAGES_SHOWN } from "@/components/branding/BrandingForm";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { useTenantSettings } from "@/lib/settings";
 import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 
-const STEPS = [
+const ALL_STEPS = [
   { title: "Your brand", description: "How the chat widget looks on your website." },
   { title: "Languages", description: "Which languages your chatbot speaks." },
 ] as const;
+const STEPS = LANGUAGES_SHOWN ? ALL_STEPS : ALL_STEPS.slice(0, 1);
 
 export default function OnboardingPage() {
   const settings = useTenantSettings();
