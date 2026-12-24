@@ -29,6 +29,7 @@ describe("home page", () => {
     expect(await screen.findByRole("link", { name: /Deploy Anywhere/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Connect Knowledge/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Conversations" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Brand & Review/ })).toBeInTheDocument();
   });
 
   it("knowledge editor: no API keys step and no conversations", async () => {
@@ -36,6 +37,12 @@ describe("home page", () => {
     expect(await screen.findByRole("link", { name: /Connect Knowledge/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Deploy Anywhere/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View Conversations" })).not.toBeInTheDocument();
+    // no Branding for knowledge editors (2026-12-24)
+    expect(
+      screen.queryByRole("link", { name: /Customize|View Assistant/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Brand/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Your chatbot")).not.toBeInTheDocument();
   });
 
   it("agent: conversations, but no knowledge or API keys steps", async () => {

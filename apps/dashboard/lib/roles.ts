@@ -8,6 +8,8 @@ import type { HiddenFeature, Role } from "./api";
 import { useAuth } from "./auth";
 
 const RULES = {
+  /** See Branding (look, chatbot settings): not knowledge editors (Aarti, 2026-12-24) */
+  viewBranding: ["owner", "admin", "agent", "viewer"],
   /** Change branding and settings (PATCH /v1/tenant/settings) */
   editSettings: ["owner", "admin"],
   /** Website reading limits: crawl depth and pages (tenant settings `crawl`, decision 0025) */

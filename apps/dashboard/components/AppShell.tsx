@@ -51,7 +51,7 @@ export const LINKS: NavLink[] = [
   { href: "/analytics", label: "Analytics", icon: ICONS.chart, needs: "viewAnalytics" },
   { href: "/settings/api-keys", label: "API keys", icon: ICONS.key, needs: "manageApiKeys" },
   { href: "/settings/team", label: "Team", icon: ICONS.team, needs: "manageTeam" },
-  { href: "/settings/branding", label: "Branding", icon: ICONS.brush },
+  { href: "/settings/branding", label: "Branding", icon: ICONS.brush, needs: "viewBranding" },
 ];
 
 function Icon({ path }: { path: string }) {

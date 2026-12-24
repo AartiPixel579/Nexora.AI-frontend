@@ -27,9 +27,9 @@ const WORKFLOW_STEPS = [
   {
     step: "02",
     title: "Brand & Review",
-    description: "Customize your widget's look, name and languages.",
+    description: "Customize your widget's look and name.",
     href: "/settings/branding",
-    needs: null,
+    needs: "viewBranding",
   },
   {
     step: "03",
@@ -81,13 +81,15 @@ export default function HomePage() {
               chat experience for {user?.tenant.name ?? "your company"}.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/settings/branding"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-purple-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(34,211,238,0.35),0_0_18px_rgba(168,85,247,0.28)] transition-all hover:brightness-110"
-              >
-                {canEdit ? "Customize Assistant" : "View Assistant"}
-                <span aria-hidden="true">→</span>
-              </Link>
+              {can("viewBranding") ? (
+                <Link
+                  href="/settings/branding"
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-purple-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(34,211,238,0.35),0_0_18px_rgba(168,85,247,0.28)] transition-all hover:brightness-110"
+                >
+                  {canEdit ? "Customize Assistant" : "View Assistant"}
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ) : null}
               {can("viewConversations") ? (
                 <Link
                   href="/conversations"
@@ -117,7 +119,7 @@ export default function HomePage() {
       {settings.isError ? (
         <FormMessage kind="error">{errorMessage(settings.error)}</FormMessage>
       ) : null}
-      {settings.data ? (
+      {settings.data && can("viewBranding") ? (
         <>
           {settings.data.version === 1 && canEdit ? (
             <FormMessage kind="success">

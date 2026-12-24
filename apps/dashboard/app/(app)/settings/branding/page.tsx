@@ -14,6 +14,14 @@ import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 import { useFlash } from "@/lib/use-flash";
 
 export default function BrandingSettingsPage() {
+  const can = usePermissions();
+  if (!can("viewBranding")) {
+    return <FormMessage kind="error">Branding is managed by the owner and admins.</FormMessage>;
+  }
+  return <BrandingSettings />;
+}
+
+function BrandingSettings() {
   const settings = useTenantSettings();
   const canEdit = useCanEditSettings();
   const can = usePermissions();
