@@ -7,7 +7,7 @@ import { json, mockFetch } from "@/test/fetch-mock";
 import { renderWithProviders, sessionAs } from "@/test/render";
 
 import { NotificationBell } from "./NotificationBell";
-import { TopBar } from "./TopBar";
+import { AppShell } from "./AppShell";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
 
@@ -97,7 +97,7 @@ describe("NotificationBell", () => {
 
   it("is in the top bar for every role", async () => {
     mockFetch({ ...sessionAs("agent"), [BELL]: () => json({ count: 0, items: [] }) });
-    renderWithProviders(<TopBar />);
+    renderWithProviders(<AppShell>page</AppShell>);
 
     expect(await screen.findByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
