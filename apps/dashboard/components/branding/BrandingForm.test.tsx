@@ -102,14 +102,14 @@ describe("BrandingForm", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("keeps the default language one of the chosen languages", async () => {
+  it("has no default language to choose, and keeps it one of the chosen languages", async () => {
     const backend = mockFetch({ [PATCH]: () => json({ ...SETTINGS, version: 2 }) });
     const user = userEvent.setup();
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["languages"]} />);
 
     await user.click(screen.getByLabelText(/^Hindi/));
     await user.click(screen.getByLabelText(/^English/)); // the default is unticked
-    expect(screen.getByLabelText("Default language")).toHaveValue("hi");
+    expect(screen.queryByLabelText("Default language")).toBeNull(); // chat follows the visitor
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(backend.calls(PATCH)).toHaveLength(1));

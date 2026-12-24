@@ -114,7 +114,7 @@ export function AddSourceForm({ onAdded }: { onAdded: (name: string) => void }) 
             type="file"
             accept={Object.keys(DOCUMENT_TYPES).join(",")}
             onChange={(event) => chooseFile(event.target.files?.[0])}
-            className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm"
+            className="text-sm"
           />
           <p className="text-xs text-slate-500">PDF or Word (DOCX).</p>
         </div>

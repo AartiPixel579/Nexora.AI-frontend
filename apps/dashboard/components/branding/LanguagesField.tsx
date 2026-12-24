@@ -1,8 +1,11 @@
 "use client";
 
-/** Which languages the chatbot speaks, and which one it starts in (F02, decision 0030). */
-import { useId } from "react";
-
+/**
+ * Which languages the chatbot speaks (F02, decision 0030). There is no "default language" to
+ * choose: the chat follows the language the visitor writes in (0030 update). The settings
+ * still need a valid `default_language` (used before the visitor writes anything clear): it
+ * stays the current one while it is ticked, otherwise it becomes the first ticked language.
+ */
 import type { Language } from "@/lib/api";
 
 /** The only languages the chatbot speaks (decision 0030); the backend refuses any other. */
@@ -29,8 +32,6 @@ type Props = {
 };
 
 export function LanguagesField({ languages, defaultLanguage, onChange, disabled, errors }: Props) {
-  const selectId = useId();
-
   function toggle(code: Language, on: boolean) {
     // Kept in the list's order, so the request does not depend on the clicking order
     const next = CODES.filter((item) => (item === code ? on : languages.includes(item)));
@@ -44,7 +45,8 @@ export function LanguagesField({ languages, defaultLanguage, onChange, disabled,
     <fieldset className="flex flex-col gap-4" disabled={disabled}>
       <legend className="mb-2 text-sm font-medium text-slate-700">Languages</legend>
       <p className="text-xs text-slate-500">
-        The chatbot speaks these five languages. Tick the ones your visitors use.
+        Tick the languages your visitors use. The chatbot answers in the language each visitor
+        writes in: after &quot;Hallo&quot; it continues in German.
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {CODES.map((code) => (
@@ -62,27 +64,9 @@ export function LanguagesField({ languages, defaultLanguage, onChange, disabled,
         <p className="text-sm text-red-700">Choose at least one language.</p>
       ) : null}
       {errors?.languages ? <p className="text-sm text-red-700">{errors.languages}</p> : null}
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor={selectId} className="text-sm font-medium text-slate-700">
-          Default language
-        </label>
-        <select
-          id={selectId}
-          value={defaultLanguage}
-          onChange={(event) => onChange(languages, event.target.value as Language)}
-          className="w-60 rounded-md border border-slate-300 px-3 py-2 text-sm"
-        >
-          {languages.map((code) => (
-            <option key={code} value={code}>
-              {SUPPORTED_LANGUAGES[code]}
-            </option>
-          ))}
-        </select>
-        {errors?.default_language ? (
-          <p className="text-sm text-red-700">{errors.default_language}</p>
-        ) : null}
-      </div>
+      {errors?.default_language ? (
+        <p className="text-sm text-red-700">{errors.default_language}</p>
+      ) : null}
     </fieldset>
   );
 }
