@@ -41,9 +41,11 @@ export const STATUS_INFO: Record<
     help: "Not approved; see the reason.",
   },
   deleting: {
-    label: "Deleting",
+    // Shown as deleted at once: the chatbot stops using it the moment it is deleted; only
+    // removing its stored files waits for the background worker
+    label: "Deleted",
     look: "bg-slate-200 text-slate-700",
-    help: "Being removed.",
+    help: "The chatbot no longer uses it. Its stored files are being removed in the background.",
   },
   deleted: {
     label: "Deleted",

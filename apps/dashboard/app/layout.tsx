@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { AmbientBackdrop } from "@/components/AmbientBackdrop";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 import { Providers } from "./providers";
@@ -13,9 +13,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="nexora-dark relative min-h-screen bg-[#060A14] text-slate-100 antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
-        <AmbientBackdrop />
+    // The theme class is set before the first paint (THEME_SCRIPT), so React may see it differ
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="relative min-h-screen antialiased selection:bg-cyan-400/30">
         <Providers>{children}</Providers>
       </body>
     </html>
