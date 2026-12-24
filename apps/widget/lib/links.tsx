@@ -48,7 +48,7 @@ export function withLinks(text: string): ReactNode[] {
   return parts;
 }
 
-function isWebAddress(address: string | undefined): address is string {
+export function isWebAddress(address: string | undefined | null): address is string {
   if (!address) return false;
   try {
     const url = new URL(address);

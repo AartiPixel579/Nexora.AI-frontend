@@ -1,5 +1,5 @@
-/** The chat page: branding, asking, hidden sources, errors, and keeping the conversation. */
-import { render, screen, waitFor } from "@testing-library/react";
+/** The chat page: branding, asking, sources (when sent), errors, and keeping the conversation. */
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -117,9 +117,13 @@ describe("ChatWindow", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("Open the app and tap Forgot PIN.")).toBeInTheDocument();
-    // The answer has sources, but visitors do not see them (only the dashboard and agents)
-    expect(screen.queryByRole("list", { name: "Sources" })).not.toBeInTheDocument();
-    expect(screen.queryByText("PIN help")).not.toBeInTheDocument();
+    // The owner switched sources on (chat-service sent them): a link under the answer (0032)
+    const sources = await screen.findByRole("list", { name: "Sources" });
+    const link = within(sources).getByRole("link", { name: "PIN help" });
+    expect(link).toHaveAttribute("href", "https://acme.in/pin");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(link.getAttribute("rel")).toContain("noreferrer");
     const start = api.calls(START)[0];
     expect(start.headers.get("X-Publishable-Key")).toBe(KEY);
     expect(await start.json()).toEqual({ language: "en" });
@@ -134,7 +138,7 @@ describe("ChatWindow", () => {
     expect(api.calls(START)).toHaveLength(1); // the same conversation
   });
 
-  it("does not show a document source with its page either", async () => {
+  it("names an uploaded document with its page, without a link", async () => {
     backend({
       [CONFIG]: () => json(config),
       [START]: () => started(),
@@ -154,7 +158,75 @@ describe("ChatWindow", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("The fee is 100 rupees.")).toBeInTheDocument();
-    expect(screen.queryByText(/Fee schedule/)).not.toBeInTheDocument();
+    const sources = screen.getByRole("list", { name: "Sources" });
+    expect(within(sources).getByText("Fee schedule, page 3")).toBeInTheDocument();
+    expect(within(sources).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows no sources when chat-service sends none (switch off, small talk)", async () => {
+    backend({
+      [CONFIG]: () => json(config),
+      [START]: () => started(),
+      [SEND]: () =>
+        json({
+          user_message: message("user", "Fees?"),
+          answer: message("assistant", "The fee is 100 rupees."),
+          escalated: false,
+        }),
+    });
+    const user = userEvent.setup();
+    render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+    await user.type(screen.getByLabelText("Your question"), "Fees?");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("The fee is 100 rupees.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sources" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sources:")).not.toBeInTheDocument();
+  });
+
+  it("links website files and pages, never other addresses", async () => {
+    backend({
+      [CONFIG]: () => json(config),
+      [START]: () => started(),
+      [SEND]: () =>
+        json({
+          user_message: message("user", "Forms?"),
+          answer: message("assistant", "Here is the form.", [
+            {
+              title: "https://www.acme.in/forms/",
+              url: "https://www.acme.in/forms/",
+              page: null,
+              knowledge_source_id: "s3",
+            },
+            {
+              title: "Renewal form",
+              url: "https://www.acme.in/files/renewal.pdf#page=1",
+              page: 1,
+              knowledge_source_id: "s4",
+            },
+            { title: "Bad", url: "javascript:alert(1)", page: null, knowledge_source_id: "s5" },
+          ]),
+          escalated: false,
+        }),
+    });
+    const user = userEvent.setup();
+    render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+    await user.type(screen.getByLabelText("Your question"), "Forms?");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    const sources = await screen.findByRole("list", { name: "Sources" });
+    expect(within(sources).getByRole("link", { name: "www.acme.in/forms" })).toHaveAttribute(
+      "href",
+      "https://www.acme.in/forms/",
+    );
+    expect(within(sources).getByRole("link", { name: "Renewal form, page 1" })).toHaveAttribute(
+      "href",
+      "https://www.acme.in/files/renewal.pdf#page=1",
+    );
+    expect(within(sources).getByText("Bad")).toBeInTheDocument();
+    expect(within(sources).getAllByRole("link")).toHaveLength(2); // not the javascript: one
   });
 
   it("shows the visitor's own words, not the server's masked copy", async () => {
