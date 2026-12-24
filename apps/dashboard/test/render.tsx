@@ -39,6 +39,7 @@ export const SETTINGS: TenantSettings = {
   default_language: "en",
   enabled_features: { voice: false, forms: false, human_handoff: false, learning: false },
   crawl: { max_pages: 200, max_depth: 10 },
+  show_sources: false,
   updated_at: "2026-12-08T10:00:00Z",
   updated_by: null,
 };

@@ -12,6 +12,8 @@ const RULES = {
   editSettings: ["owner", "admin"],
   /** Website reading limits: crawl depth and pages (tenant settings `crawl`, decision 0025) */
   editWebsiteReading: ["owner"],
+  /** Sources under answers in the chat widget (tenant settings `show_sources`, decision 0032) */
+  editShowSources: ["owner"],
   /** API keys: list, create, rename, rotate, revoke (/v1/api-keys) */
   manageApiKeys: ["owner", "admin"],
   /** See knowledge sources */

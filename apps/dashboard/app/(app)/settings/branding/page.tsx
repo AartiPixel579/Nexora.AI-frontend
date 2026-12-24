@@ -4,6 +4,7 @@
 
 import { BrandingForm } from "@/components/branding/BrandingForm";
 import { BrandingHistory } from "@/components/branding/BrandingHistory";
+import { ShowSourcesForm } from "@/components/branding/ShowSourcesForm";
 import { WebsiteReadingForm } from "@/components/branding/WebsiteReadingForm";
 import { Card, FormMessage, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
@@ -50,6 +51,15 @@ export default function BrandingSettingsPage() {
           key={`reading-${settings.data.version}`}
           settings={settings.data}
           canEdit={can("editWebsiteReading")}
+          onSaved={(saved) => setSavedVersion(saved.version)}
+          onReload={() => void settings.refetch()}
+        />
+      </Card>
+      <Card>
+        <ShowSourcesForm
+          key={`sources-${settings.data.version}`}
+          settings={settings.data}
+          canEdit={can("editShowSources")}
           onSaved={(saved) => setSavedVersion(saved.version)}
           onReload={() => void settings.refetch()}
         />

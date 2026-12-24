@@ -21,9 +21,10 @@ import {
   startConversation,
   type ChatMessage,
   type Conversation,
+  type Source,
   type WidgetConfig,
 } from "@/lib/chat";
-import { withLinks } from "@/lib/links";
+import { isWebAddress, withLinks } from "@/lib/links";
 
 type Props = { publishableKey: string; embedded?: boolean };
 
@@ -184,7 +185,13 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
       <div role="log" aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
         <Bubble role="assistant" color={primary} content={config.welcome_message} />
         {messages.map((message) => (
-          <Bubble key={message.id} role={message.role} color={primary} content={message.content} />
+          <Bubble
+            key={message.id}
+            role={message.role}
+            color={primary}
+            content={message.content}
+            sources={message.sources}
+          />
         ))}
         {sending ? (
           <p role="status" className="text-sm text-slate-500">
@@ -228,18 +235,20 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
 }
 
 /**
- * One message. Answers carry `sources` from chat-service, but visitors do not see them: the
- * labels ("Document, page 7") meant little to them and showed even on a "hello" answer.
- * The dashboard and agents still get the sources from the API.
+ * One message. Under an answer, its sources when chat-service sends them (decision 0032):
+ * only when the company's owner switched on "Show sources under answers"; otherwise it sends
+ * none and nothing is shown. Small talk and "I don't know" never have sources.
  */
 function Bubble({
   role,
   content,
   color,
+  sources = [],
 }: {
   role: ChatMessage["role"];
   content: string;
   color: string;
+  sources?: Source[];
 }) {
   const mine = role === "user";
   return (
@@ -253,6 +262,47 @@ function Bubble({
         {/* The chatbot's answers can hold links (0025); the visitor's own text stays plain */}
         {mine ? content : withLinks(content)}
       </p>
+      {!mine && sources.length > 0 ? <SourceList sources={sources} /> : null}
     </div>
   );
+}
+
+/**
+ * "Sources: Returns policy, page 2 · Pricing". Website pages and files are links (http(s)
+ * only, new tab, the website learns nothing about the chat: noopener noreferrer); uploaded
+ * documents have no address and are named only. Plain text, never HTML.
+ */
+function SourceList({ sources }: { sources: Source[] }) {
+  return (
+    <div className="max-w-[85%] px-2 text-xs text-slate-500">
+      <span>Sources:</span>
+      <ul aria-label="Sources" className="mt-0.5 flex flex-col gap-0.5">
+        {sources.map((source, index) => {
+          const label = sourceLabel(source);
+          return (
+            <li key={`${source.knowledge_source_id}-${source.page ?? ""}-${index}`}>
+              {isWebAddress(source.url) ? (
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="break-all underline"
+                >
+                  {label}
+                </a>
+              ) : (
+                label
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The source's title (a bare address without "https://"), plus ", page N" when known. */
+function sourceLabel(source: Source): string {
+  const title = (source.title || "Document").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return source.page ? `${title}, page ${source.page}` : title;
 }

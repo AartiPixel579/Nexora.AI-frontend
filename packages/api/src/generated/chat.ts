@@ -92,8 +92,9 @@ export interface paths {
          * @description Widget: publishable key + conversation token. Server: secret key.
          *     Dashboard roles: owner, agent.
          *     Personal data appears masked, as stored (privacy layers).
-         *     **Sources** (where each answer came from) are filled **only for dashboard users**
-         *     (owner, agent). The widget and secret keys always get `sources: []`.
+         *     **Sources** (where each answer came from, decision 0032): always for dashboard users
+         *     (owner, agent) and secret keys; for the widget only when the company's owner switched
+         *     on `show_sources` (tenant settings), otherwise `sources: []`.
          *     Dashboard reads are recorded in core's audit log as `conversation.viewed`
          *     (target: the conversation; metadata: message count; never message text) - 0014,
          *     sensitive reads.
@@ -171,8 +172,10 @@ export interface paths {
          *
          *     - `Accept: text/event-stream`: the answer streams as Server-Sent Events
          *       (`meta`, `token`..., `done`; or `error`). See `SseEvents` below.
-         *       No sources: they are shown only in the dashboard (GET .../messages).
-         *     - Otherwise: one JSON response with the user message and the full answer.
+         *       Sources in the stream (not built yet) will follow the same rule as the JSON answer.
+         *     - Otherwise: one JSON response with the user message and the full answer. The
+         *       answer's `sources`: always for secret keys; for the widget only when the owner
+         *       switched on `show_sources` (decision 0032), otherwise `[]`.
          *
          *     Before answering, chat checks the tenant's quota (`429 quota_exceeded`).
          *     Personal data is masked before storage and before the AI model sees it; the
@@ -343,10 +346,12 @@ export interface components {
             /** @description Personal data masked, as stored. */
             content: string;
             /**
-             * @description Where an assistant answer came from (stored with every answer).
-             *     Returned **only to dashboard users** (owner, agent) by
-             *     GET /v1/chat/conversations/{id}/messages. Everywhere else - the widget, secret
-             *     keys, POST /v1/chat/messages, the stream, internal calls - always empty.
+             * @description Where an assistant answer came from (stored with every answer), decision 0032:
+             *     - dashboard history (owner, agent) and secret keys: always;
+             *     - the widget: only when the company's owner switched on `show_sources` (tenant
+             *       settings), otherwise always empty - not even hidden in the network data;
+             *     - internal calls: empty.
+             *     Uploaded documents have no address (`url: null`): title and page only.
              *     User, agent and system messages: always empty.
              */
             sources: components["schemas"]["Source"][];
@@ -475,7 +480,12 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description 403 permission_denied: the role or key type may not do this (or widget Origin not allowed). */
+        /**
+         * @description 403 permission_denied: the role or key type may not do this (or widget Origin not
+         *     allowed). Also for a dashboard login whose password was chosen by an owner/admin and
+         *     not yet replaced (access token with "pwd_change": true): "Choose your own password
+         *     first." on every endpoint (decision 0029, same answer as core).
+         */
         PermissionDenied: {
             headers: {
                 [name: string]: unknown;

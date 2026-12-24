@@ -13,6 +13,8 @@ describe("roleCan (same rules as the backend)", () => {
     expect(roleCan(role, "manageApiKeys")).toBe(keys);
     // website reading limits (crawl, 0025): the owner only
     expect(roleCan(role, "editWebsiteReading")).toBe(role === "owner");
+    // sources in the chat (show_sources, 0032): the owner only
+    expect(roleCan(role, "editShowSources")).toBe(role === "owner");
     expect(roleCan(role, "viewSources")).toBe(view);
     expect(roleCan(role, "editSources")).toBe(edit);
     expect(roleCan(role, "reviewSources")).toBe(review);

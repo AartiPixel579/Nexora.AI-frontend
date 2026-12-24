@@ -435,7 +435,8 @@ export interface paths {
          *     version, otherwise `409 conflict` (stops two admins overwriting each other). Objects (`colors`, `enabled_features`, `crawl`) are replaced as a whole.
          *     **`crawl` (website reading limits) only the owner** may change (decision 0025): an
          *     admin's request that contains `crawl` is refused with `403 permission_denied` and
-         *     nothing is saved; without `crawl` it works as before.
+         *     nothing is saved; without `crawl` it works as before. **`show_sources` the same**
+         *     (decision 0032).
          */
         patch: operations["tenant_settings_update"];
         trace?: never;
@@ -520,7 +521,8 @@ export interface paths {
          * Make an older version live again (no new version)
          * @description Roles: owner, admin. Only the live marker moves (decision 0011 update): no version is
          *     added or deleted, and any version (older or newer) can be made live again. The
-         *     version's `crawl` limits come back with it (who may do that: to be decided).
+         *     version's `crawl` limits and `show_sources` come back with it (who may do that: to be
+         *     decided).
          *     Chat and the widget get it at once. `change_note` is ignored. Audit:
          *     `tenant_settings.rolled_back` {to_version, from_version}.
          */
@@ -1758,6 +1760,7 @@ export interface components {
             default_language: components["schemas"]["Language"];
             enabled_features: components["schemas"]["EnabledFeatures"];
             crawl: components["schemas"]["CrawlSettings"];
+            show_sources: components["schemas"]["ShowSources"];
             /** Format: date-time */
             updated_at: string;
             updated_by: components["schemas"]["UserRef"] | null;
@@ -1778,7 +1781,16 @@ export interface components {
             default_language?: components["schemas"]["Language"];
             enabled_features?: components["schemas"]["EnabledFeatures"];
             crawl?: components["schemas"]["CrawlSettings"];
+            show_sources?: components["schemas"]["ShowSources"];
         };
+        /**
+         * @description Show visitors the sources of each answer in the chat widget (decision 0032): title,
+         *     page, and a link for website pages and files. Off by default. Only the owner changes
+         *     it (an admin's request with it -> 403). Secret API keys and the dashboard history
+         *     always get the sources.
+         * @default false
+         */
+        ShowSources: boolean;
         LogoUploadRequest: {
             /** @enum {string} */
             content_type: "image/png" | "image/jpeg" | "image/svg+xml";
