@@ -6,7 +6,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { acknowledgementText, actorText, sourceAcknowledgement } from "@/lib/knowledge";
+import {
+  acknowledgementText,
+  actorText,
+  restoreText,
+  sourceAcknowledgement,
+} from "@/lib/knowledge";
 import type { KnowledgeSource } from "@/lib/api";
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { OWNER, renderWithProviders, sessionAs } from "@/test/render";
@@ -52,6 +57,9 @@ function source(overrides: Record<string, unknown> = {}) {
     version_reviewed_by: BOSS,
     version_reviewed_at: "2026-12-22T06:10:00Z",
     last_request: null,
+    deleted_at: null,
+    removed_after: null,
+    can_restore: false,
     ...overrides,
   };
 }
@@ -105,6 +113,31 @@ const HISTORY = () =>
     }),
     version(),
   ]);
+
+describe("restore text (decision 0034)", () => {
+  const now = new Date("2027-01-01T12:00:00Z");
+  const deleted = (fields: Partial<KnowledgeSource>) =>
+    restoreText({ ...(source() as unknown as KnowledgeSource), status: "deleted", ...fields }, now);
+
+  it("counts the days left, at least one", () => {
+    expect(deleted({ can_restore: true, removed_after: "2027-01-03T12:00:00Z" })).toMatch(
+      /\(2 days left\)/,
+    );
+    expect(deleted({ can_restore: true, removed_after: "2027-01-01T13:00:00Z" })).toMatch(
+      /\(1 day left\)/,
+    );
+  });
+
+  it("explains sources deleted before restoring existed", () => {
+    expect(deleted({ can_restore: false, removed_after: null })).toBe(
+      "Cannot be restored (deleted before restoring was possible).",
+    );
+  });
+
+  it("says nothing for sources that are not deleted", () => {
+    expect(restoreText(source() as unknown as KnowledgeSource, now)).toBeNull();
+  });
+});
 
 describe("acknowledgement text", () => {
   it("shows the name with the role they had then", () => {
@@ -382,6 +415,7 @@ describe("Knowledge page: versions", () => {
     await user.click(within(row).getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: 'Ask to delete "Help centre"?' });
     expect(dialog).toHaveTextContent("An owner or admin must approve this first");
+    expect(dialog).toHaveTextContent("restored for 30 days; after that it is removed permanently");
     expect(within(dialog).getByRole("button", { name: "Send request" })).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/Why should it be deleted/), "Old");
     await user.click(within(dialog).getByRole("button", { name: "Send request" }));
@@ -428,6 +462,147 @@ describe("Knowledge page: versions", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["History"]);
+  });
+
+  // -------------------------------------------------------------------
+  // Restoring deleted sources (decision 0034)
+  // -------------------------------------------------------------------
+  const DELETED_REQUEST = request({
+    kind: "delete",
+    version: null,
+    reason: "Old",
+    state: "approved",
+    decided_by: BOSS,
+    decided_at: "2026-12-22T08:00:00Z",
+  });
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+  it("shows Deleting while the content is removed, then nothing to restore yet", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ status: "deleting", last_request: DELETED_REQUEST })]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).getByText("Deleting", { selector: "span" })).toBeInTheDocument();
+    expect(
+      within(row).getByText(/^Being deleted: the chatbot no longer uses it/),
+    ).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
+  });
+
+  it("an editor asks to restore a deleted source, with a reason", async () => {
+    const backend = mockFetch({
+      ...sessionAs("knowledge_editor"),
+      [LIST]: () =>
+        page([
+          source({
+            status: "deleted",
+            active_version: null,
+            deleted_at: "2026-12-22T08:00:00Z",
+            removed_after: inDays(12.5),
+            can_restore: true,
+            last_request: DELETED_REQUEST,
+          }),
+        ]),
+      [ASK]: () =>
+        json(
+          source({
+            status: "deleted",
+            last_request: request({ kind: "undelete", version: null, reason: "Still sold" }),
+          }),
+          201,
+        ),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(
+      within(row).getByText(
+        /^Can be restored until .+ \(13 days left\)\. After that it is removed permanently\.$/,
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Restore" }));
+    const dialog = screen.getByRole("dialog", { name: 'Ask to restore "Help centre"?' });
+    expect(dialog).toHaveTextContent("from the website as it is now");
+    await user.type(within(dialog).getByLabelText(/Why should it come back/), "Still sold");
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
+
+    expect(
+      await screen.findByText(
+        'Request sent: restore "Help centre". An owner or admin must approve it.',
+      ),
+    ).toBeInTheDocument();
+    expect(await backend.calls(ASK)[0].json()).toEqual({ kind: "undelete", reason: "Still sold" });
+  });
+
+  it("an owner approves the restore and it is read again", async () => {
+    const waiting = request({ kind: "undelete", version: null, reason: "Still sold" });
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ status: "deleted", can_restore: true, last_request: waiting })]),
+      [APPROVE]: () =>
+        json(
+          source({
+            status: "approved",
+            version: 3,
+            last_request: { ...waiting, state: "approved" },
+          }),
+        ),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(
+      within(row).getByText(/to restore this deleted source: "Still sold"$/),
+    ).toBeInTheDocument();
+    // one request at a time: no second Restore while it waits
+    expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
+    await user.click(within(row).getByRole("button", { name: "Approve request" }));
+
+    expect(
+      await screen.findByText(
+        '"Help centre" was restored and is being read again. The chatbot uses it once it is ready.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("after the restore time it cannot be restored and says when it is removed", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          source({
+            status: "deleted",
+            removed_after: inDays(-0.1),
+            can_restore: false,
+            last_request: DELETED_REQUEST,
+          }),
+        ]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(
+      within(row).getByText(/^Cannot be restored\. It is removed permanently on /),
+    ).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
+  });
+
+  it("viewers see the restore date but cannot ask", async () => {
+    mockFetch({
+      ...sessionAs("viewer"),
+      [LIST]: () =>
+        page([source({ status: "deleted", removed_after: inDays(5), can_restore: true })]),
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    expect(within(row).getByText(/^Can be restored until/)).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
   });
 
   it("a rejected request says who rejected it and why", async () => {

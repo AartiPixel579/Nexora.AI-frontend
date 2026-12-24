@@ -756,8 +756,15 @@ export interface paths {
          *     - `restore` (with `version`): on approval the source goes back to that version (same
          *       number, its own stored file or address) with status `approved` and is read again;
          *       the chatbot answers from the live version until it is ready.
+         *     - `undelete` (decision 0034): only for a `deleted` source with `can_restore`. On
+         *       approval it becomes a new version, copied from the version that was live when it
+         *       was deleted (else the newest; recorded with `restored_from`): `approved` and read
+         *       again if it was live (documents from their kept file, websites from the site as it
+         *       is now), otherwise `pending`. Audit: `knowledge_source.undeleted`.
          *     Written to the audit log (`knowledge_source.change_requested`).
-         *     `409 conflict`: another request is waiting; the source is deleted or being deleted;
+         *     `409 conflict`: another request is waiting; the source is deleted or being deleted
+         *     (delete, restore); undelete only: not deleted, still being deleted, the restore time
+         *     is over (or it was deleted before 0034), or its file is no longer stored;
          *     restore only: a learned answer, the source is being processed (not partially ready,
          *     ready, failed or rejected), the version is already live, or its file is no longer
          *     stored. `404`: the source never had that version recorded.
@@ -888,12 +895,39 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Mark the source deleted after the worker deleted files and chunks
+         * Mark the source deleted after the worker removed its chunks
          * @description Caller: ingestion-worker (`ingestion.delete_source`). Only for sources in status
          *     `deleting` (`409 conflict` otherwise). The row is kept with status `deleted` (decision
-         *     0027) so the dashboard shows who asked, why and who approved.
+         *     0027) so the dashboard shows who asked, why and who approved. The original file is
+         *     kept, so the source can be restored until `removed_after` (decision 0034).
          */
         delete: operations["internal_knowledge_sources_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/knowledge-sources/{id}/purged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The worker removed every file of a source whose restore time is over
+         * @description Caller: ingestion-worker (`ingestion.purge_source`, decision 0034). Removes the row
+         *     with its versions and requests; the audit log keeps `knowledge_source.removed`.
+         *     `409 conflict` unless the source is `deleted` and `removed_after` has passed (a
+         *     restored source is never removed).
+         */
+        post: operations["internal_knowledge_sources_purged"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1346,7 +1380,11 @@ export interface paths {
          *       knowledge_editor - learned answers waiting for review.
          *     - News (counted until marked as read): what happened in the last 30 days to the
          *       versions you added and the requests you made (approved, rejected, ready, failed),
-         *       except what you decided yourself.
+         *       except what you decided yourself. An approved delete says until when it can be
+         *       restored (decision 0034).
+         *     - Removal soon (`source_removal_soon`, counted until restored or removed): owner,
+         *       admin and whoever asked for the delete - a deleted source that is removed for good
+         *       within 3 days (decision 0034).
          *     `count` is the number on the bell; `items` the newest 20, newest first.
          */
         get: operations["notifications_list"];
@@ -1838,7 +1876,12 @@ export interface components {
          * @description pending -> approved (job queued) -> ingesting -> partially_ready -> ready | failed;
          *     pending -> rejected; any -> deleting -> deleted (after an approved delete request,
          *     decision 0027: the row stays, with its last_request saying who asked, why and who
-         *     approved; chunks and files are gone).
+         *     approved). Decision 0034: `deleting` = the chatbot no longer uses it and the worker is
+         *     removing the chunks; `deleted` = the chunks are gone, the original (uploaded file,
+         *     website address) is kept, so it can be restored (`undelete` request) until
+         *     `removed_after`; then a daily job removes the files and the row for good.
+         *     restore a deleted source (approved `undelete`): deleted -> approved (it was live:
+         *     read again as a new version) | pending (it was never approved).
          *     make an older version live (approved request): -> approved with that version's number.
          *     new-version: partially_ready | ready | failed | rejected -> pending (next version number).
          *     partially_ready (decision 0015): at least one page is searchable while the rest is still
@@ -1919,6 +1962,24 @@ export interface components {
              *     (e.g. why a deleted source was deleted) or rejected. null if there was none.
              */
             last_request: components["schemas"]["SourceRequest"] | null;
+            /**
+             * Format: date-time
+             * @description When the delete was approved (decision 0034); null unless deleting or deleted.
+             */
+            deleted_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the source is removed for good (decision 0034): deleted_at + 30 days
+             *     (KNOWLEDGE_RESTORE_DAYS). Sources deleted before 0034 get a date on the first daily
+             *     run. null unless deleting or deleted.
+             */
+            removed_after: string | null;
+            /**
+             * @description true while a deleted source can still be restored (`undelete` request), i.e. it is
+             *     `deleted`, its chunks are gone, its original is kept and removed_after is ahead.
+             *     false for sources deleted before 0034 (their files were removed then).
+             */
+            can_restore: boolean;
         };
         KnowledgeSourceList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["KnowledgeSource"][];
@@ -2012,10 +2073,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description restore = make an older version live again; delete = delete the source.
+             * @description restore = make an older version live again; delete = delete the source;
+             *     undelete = restore a deleted source (decision 0034).
              * @enum {string}
              */
-            kind: "restore" | "delete";
+            kind: "restore" | "delete" | "undelete";
             /** @description restore only. */
             version: number | null;
             reason: string;
@@ -2032,8 +2094,8 @@ export interface components {
         };
         CreateSourceRequest: {
             /** @enum {string} */
-            kind: "restore" | "delete";
-            /** @description Required for restore. */
+            kind: "restore" | "delete" | "undelete";
+            /** @description Required for restore (not used for delete and undelete). */
             version?: number;
             reason: string;
         };
@@ -2326,7 +2388,7 @@ export interface components {
             /** @description Stable id of what it is about (e.g. a request), for lists. */
             id: string;
             /** @enum {string} */
-            kind: "source_waiting" | "request_waiting" | "candidate_waiting" | "version_approved" | "version_rejected" | "version_ready" | "version_failed" | "request_approved" | "request_rejected";
+            kind: "source_waiting" | "request_waiting" | "candidate_waiting" | "version_approved" | "version_rejected" | "version_ready" | "version_failed" | "request_approved" | "request_rejected" | "source_removal_soon";
             /** @description Ready to show, e.g. 'Your "Price list" (version 2) was approved by Asha (Owner).' */
             text: string;
             /** @description The dashboard page to open, e.g. /knowledge?status=pending. */
@@ -3715,7 +3777,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Row removed. */
+            /** @description Marked deleted (restorable). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotAuthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    internal_knowledge_sources_purged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Row removed for good. */
             204: {
                 headers: {
                     [name: string]: unknown;

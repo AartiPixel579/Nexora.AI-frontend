@@ -41,16 +41,15 @@ export const STATUS_INFO: Record<
     help: "Not approved; see the reason.",
   },
   deleting: {
-    // Shown as deleted at once: the chatbot stops using it the moment it is deleted; only
-    // removing its stored files waits for the background worker
-    label: "Deleted",
+    // Decision 0034: "Deleting" while the worker removes the content, "Deleted" once done
+    label: "Deleting",
     look: "bg-slate-200 text-slate-700",
-    help: "The chatbot no longer uses it. Its stored files are being removed in the background.",
+    help: "The chatbot no longer uses it. Its content is being removed; then it can be restored for 30 days.",
   },
   deleted: {
     label: "Deleted",
     look: "bg-slate-200 text-slate-500",
-    help: "Removed after an approved request; the chatbot no longer uses it.",
+    help: "The chatbot no longer uses it. It can be restored for 30 days after the delete, then it is removed permanently.",
   },
 };
 

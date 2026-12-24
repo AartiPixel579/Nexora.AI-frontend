@@ -3,8 +3,9 @@
 /**
  * Knowledge sources with their status and the actions each role may take (F03):
  * approve / reject (owner, admin), rename, new version, ask to delete with a reason (also
- * knowledge editors). Requests (delete, make an older version live) wait for an owner or admin,
- * who see the reason and approve or reject (decision 0027). Deleted sources stay listed.
+ * knowledge editors). Requests (delete, make an older version live, restore a deleted source)
+ * wait for an owner or admin, who see the reason and approve or reject (decision 0027).
+ * Deleted sources stay listed and can be restored for 30 days (decision 0034).
  */
 import { useId, useRef, useState } from "react";
 
@@ -14,6 +15,7 @@ import { formatBytes } from "@/lib/format";
 import {
   DOCUMENT_TYPES,
   canHaveNewVersion,
+  canRestore,
   checkDocumentFile,
   hasHistory,
   isRemoved,
@@ -21,6 +23,7 @@ import {
   pagesText,
   requestText,
   requestWhat,
+  restoreText,
   sourceAcknowledgement,
   waitingRequest,
   useApproveRequest,
@@ -52,24 +55,28 @@ type Props = {
 type Pending =
   | { action: "reject"; source: KnowledgeSource }
   | { action: "delete"; source: KnowledgeSource }
+  | { action: "undelete"; source: KnowledgeSource }
   | { action: "recrawl"; source: KnowledgeSource }
   | { action: "rejectRequest"; source: KnowledgeSource; requestId: string };
 
 const TITLES = {
   reject: (name: string) => `Reject "${name}"?`,
   delete: (name: string) => `Ask to delete "${name}"?`,
+  undelete: (name: string) => `Ask to restore "${name}"?`,
   recrawl: (name: string) => `Read "${name}" again?`,
   rejectRequest: () => "Reject this request?",
 } as const;
 const CONFIRM_LABELS = {
   reject: "Reject",
   delete: "Send request",
+  undelete: "Send request",
   recrawl: "Read again",
   rejectRequest: "Reject request",
 } as const;
 const REASON_LABELS = {
   reject: "Reason (shown in the list)",
   delete: "Why should it be deleted? (shown to the approver)",
+  undelete: "Why should it come back? (shown to the approver)",
   rejectRequest: "Why? (shown in the list)",
 } as const;
 
@@ -112,6 +119,11 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
       await act(
         () => ask.mutateAsync({ id: source.id, kind: "delete", reason: reason.trim() }),
         `Request sent: delete "${source.name}". An owner or admin must approve it.`,
+      );
+    } else if (action === "undelete") {
+      await act(
+        () => ask.mutateAsync({ id: source.id, kind: "undelete", reason: reason.trim() }),
+        `Request sent: restore "${source.name}". An owner or admin must approve it.`,
       );
     } else if (action === "rejectRequest") {
       await act(
@@ -216,6 +228,14 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                       Delete
                     </Button>
                   ) : null}
+                  {canEdit && canRestore(source) ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setPending({ action: "undelete", source })}
+                    >
+                      Restore
+                    </Button>
+                  ) : null}
                 </span>
               </div>
 
@@ -241,6 +261,9 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                 {source.chunk_count !== null ? ` · ${source.chunk_count} pieces` : ""}
               </p>
               <p className="text-xs text-slate-600">{sourceAcknowledgement(source)}</p>
+              {restoreText(source) ? (
+                <p className="text-sm text-slate-700">{restoreText(source)}</p>
+              ) : null}
               <PageProgress source={source} />
               {source.status === "failed" && source.status_detail ? (
                 <p className="text-sm text-red-700">Why it failed: {source.status_detail}</p>
@@ -265,9 +288,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                                 id: source.id,
                                 requestId: waiting.id,
                               }),
-                            waiting.kind === "delete"
-                              ? `"${source.name}" is being deleted.`
-                              : `Version ${waiting.version} of "${source.name}" is being read again. The chatbot switches to it when it is ready.`,
+                            (saved) => approvedText(saved, waiting.kind, waiting.version),
                           )
                         }
                         disabled={approveRequest.isPending}
@@ -312,7 +333,7 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
         <ConfirmDialog
           title={TITLES[pending.action](pending.source.name)}
           confirmLabel={CONFIRM_LABELS[pending.action]}
-          danger={pending.action !== "recrawl"}
+          danger={pending.action !== "recrawl" && pending.action !== "undelete"}
           busy={
             reject.isPending || ask.isPending || rejectRequest.isPending || newVersion.isPending
           }
@@ -338,8 +359,17 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
           ) : pending.action === "delete" ? (
             <p>
               An owner or admin must approve this first and will see your reason. After approval the
-              chatbot <strong>stops using it</strong> and its content is removed; the source stays
-              in the list as &quot;Deleted&quot;.
+              chatbot <strong>stops using it</strong> at once and its content is removed. It can be{" "}
+              <strong>restored for 30 days</strong>; after that it is removed permanently.
+            </p>
+          ) : pending.action === "undelete" ? (
+            <p>
+              An owner or admin must approve this first and will see your reason. After approval it
+              comes back as a new version and is read again
+              {pending.source.type === "url"
+                ? " from the website as it is now (pages may have changed since it was deleted)"
+                : ""}
+              . The chatbot uses it again once it is ready.
             </p>
           ) : pending.action === "rejectRequest" ? (
             <p>
@@ -359,6 +389,19 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
       ) : null}
     </div>
   );
+}
+
+/** The success message after approving a request. */
+function approvedText(source: KnowledgeSource, kind: string, version: number | null): string {
+  if (kind === "delete") {
+    return `"${source.name}" is being deleted. It can be restored for 30 days; after that it is removed permanently.`;
+  }
+  if (kind === "undelete") {
+    return source.status === "pending"
+      ? `"${source.name}" was restored. It was never approved, so it waits for approval again.`
+      : `"${source.name}" was restored and is being read again. The chatbot uses it once it is ready.`;
+  }
+  return `Version ${version} of "${source.name}" is being read again. The chatbot switches to it when it is ready.`;
 }
 
 /**

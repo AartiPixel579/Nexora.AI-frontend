@@ -17,6 +17,7 @@ import {
   acknowledgementText,
   canAskRestore,
   isRemoved,
+  requestWhat,
   useAskChange,
   useSourceVersions,
   waitingRequest,
@@ -127,11 +128,8 @@ export function SourceHistory({
           {error ? <FormMessage kind="error">{error}</FormMessage> : null}
           {waiting ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              A request is waiting for approval:{" "}
-              {waiting.kind === "delete"
-                ? "delete this source"
-                : `make version ${waiting.version} live again`}
-              . Other changes wait until it is decided.
+              A request is waiting for approval: {requestWhat(waiting)}. Other changes wait until it
+              is decided.
             </p>
           ) : null}
           {versions.isPending ? <Spinner /> : null}
