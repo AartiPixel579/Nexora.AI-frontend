@@ -117,6 +117,10 @@ npm run api:types
   catches everything else and cannot be deleted.
 - **Available switch** (top bar; owners and Handoff specialists): new handed-over chats come
   to you only while it is on and the dashboard is open (it checks in every 30 seconds).
+- **Handoff inbox** (`/handoff`; owners, admins, Handoff specialists): waiting and
+  in-progress chats by query type, the visitor's question, Mira's summary and the live
+  conversation; take a chat, reply, resolve (offer the answer to Learned answers), reopen,
+  move to another type.
 - Hidden while `human_handoff` is in core's `HIDDEN_FEATURES`.
 - Details: [`docs/decisions/0013-query-types-available-handoff-inbox.md`](docs/decisions/0013-query-types-available-handoff-inbox.md).
 

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/lib/auth";
 import { useCandidateCount } from "@/lib/candidates";
+import { useWaitingCount } from "@/lib/handoff";
 import { usePermissions, type Permission } from "@/lib/roles";
 
 import { AvailableSwitch } from "./AvailableSwitch";
@@ -31,6 +32,7 @@ const ICONS = {
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
   team: "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5.5M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5",
   palette:
     "M12 21a9 9 0 1 1 9-9c0 1.7-1.3 3-3 3h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 21zM8.5 10.5h.01M12 7.5h.01M15.5 10.5h.01",
 } as const;
@@ -57,6 +59,12 @@ export const GROUPS: NavGroup[] = [
   {
     label: "Operate",
     links: [
+      {
+        href: "/handoff",
+        label: "Handoff inbox",
+        icon: ICONS.inbox,
+        needs: "viewHandoffInbox",
+      },
       {
         href: "/conversations",
         label: "Conversations",
@@ -179,6 +187,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                 <Icon path={link.icon} />
                 {link.label}
                 {link.href === "/learned-answers" ? <WaitingBadge /> : null}
+                {link.href === "/handoff" ? <WaitingChatsBadge /> : null}
               </Link>
             );
           })}
@@ -196,6 +205,21 @@ function WaitingBadge() {
   return (
     <span
       aria-label={`${waiting.data} waiting for review`}
+      className="ml-auto rounded-full bg-nx-cyan px-2 py-0.5 text-[11px] font-bold text-nx-navy"
+    >
+      {waiting.data}
+    </span>
+  );
+}
+
+/** How many handed-over chats wait for someone in my query types (decision 0035). */
+function WaitingChatsBadge() {
+  const can = usePermissions();
+  const waiting = useWaitingCount(can("answerHandoffs"));
+  if (!waiting.data) return null;
+  return (
+    <span
+      aria-label={`${waiting.data} chats waiting`}
       className="ml-auto rounded-full bg-nx-cyan px-2 py-0.5 text-[11px] font-bold text-nx-navy"
     >
       {waiting.data}

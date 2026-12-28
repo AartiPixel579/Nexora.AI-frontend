@@ -42,8 +42,10 @@ const RULES = {
   manageTeam: ["owner", "admin"],
   /** Query types: add, change, delete, choose specialists (/v1/query-types, decision 0035) */
   manageQueryTypes: ["owner", "admin"],
-  /** Answer handed-over chats: the Available switch and check-ins (decision 0035) */
+  /** Answer handed-over chats: the Available switch, check-ins, reply (decision 0035) */
   answerHandoffs: ["owner", "agent"],
+  /** The Handoff inbox (/v1/tickets): admins see the tickets but not the chats */
+  viewHandoffInbox: ["owner", "admin", "agent"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof RULES;
@@ -51,7 +53,7 @@ export type Permission = keyof typeof RULES;
 /** Permissions a hidden feature takes away from every role (backend decision 0031). */
 const HIDDEN_PERMISSIONS: Partial<Record<HiddenFeature, readonly Permission[]>> = {
   learned_answers: ["reviewCandidates", "approveCandidates"],
-  human_handoff: ["manageQueryTypes", "answerHandoffs"],
+  human_handoff: ["manageQueryTypes", "answerHandoffs", "viewHandoffInbox"],
 };
 
 export function roleCan(

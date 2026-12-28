@@ -38,6 +38,10 @@ export type Usage = CoreSchemas["Usage"];
 /** Query types and their specialists (decision 0035) */
 export type QueryType = CoreSchemas["QueryType"];
 export type Specialist = CoreSchemas["Specialist"];
+/** Handed-over chats (tickets, backend 0012 / 0035) */
+export type CoreTicket = CoreSchemas["Ticket"];
+export type TicketStatus = CoreSchemas["TicketStatus"];
+export type TicketReason = CoreSchemas["TicketReason"];
 export type UsageMetric = CoreSchemas["UsageMetric"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */

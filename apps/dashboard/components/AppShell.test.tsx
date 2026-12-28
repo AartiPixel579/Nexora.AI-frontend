@@ -33,6 +33,7 @@ describe("AppShell", () => {
         "Knowledge",
         "Branding",
         "Install",
+        "Handoff inbox",
         "Conversations",
         "Learned answers",
         "Analytics",
@@ -42,7 +43,7 @@ describe("AppShell", () => {
     // no Branding for knowledge editors (2026-12-24)
     ["knowledge_editor", ["Home", "Knowledge", "Learned answers"]],
     // handoff specialist (decision 0011)
-    ["agent", ["Home", "Branding", "Conversations"]],
+    ["agent", ["Home", "Branding", "Handoff inbox", "Conversations"]],
     // no longer a dashboard role (decision 0011)
     ["viewer", ["Home"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {
