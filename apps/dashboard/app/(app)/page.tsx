@@ -1,305 +1,379 @@
 "use client";
 
-/** Dashboard home (F02): futuristic AI command center, live widget preview, and next steps. */
+/**
+ * Dashboard home (F02), as in the manager's mockup (decision 0010): greeting, setup progress,
+ * status cards, the questions the chatbot could not answer, and the live preview. Only real
+ * data and only what the role may open; nothing here is sample data.
+ */
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-import { BackendStatus } from "@/components/BackendStatus";
-import { NexoraBot } from "@/components/NexoraBot";
 import { ChatPreview } from "@/components/branding/ChatPreview";
-import { Card, FormMessage, Spinner } from "@/components/ui";
+import { FormMessage, PageHeader } from "@/components/ui";
+import { periodRange, useSummary, useUnansweredQuestions } from "@/lib/analytics";
 import { useApiKeys } from "@/lib/api-keys";
 import { useAuth } from "@/lib/auth";
 import { useCandidateCount } from "@/lib/candidates";
 import { errorMessage } from "@/lib/errors";
+import { formatDate } from "@/lib/format";
 import { useSourceCount } from "@/lib/knowledge";
-import { usePermissions, type Permission } from "@/lib/roles";
+import { usePermissions } from "@/lib/roles";
 import { useTenantSettings } from "@/lib/settings";
-import { useCanEditSettings } from "@/lib/use-can-edit-settings";
 
-const WORKFLOW_STEPS = [
-  {
-    step: "01",
-    title: "Connect Knowledge",
-    description: "Add websites, PDFs, or DOCX files and approve what your AI can cite.",
-    href: "/knowledge",
-    needs: "viewSources",
-  },
-  {
-    step: "02",
-    title: "Brand & Review",
-    description: "Customize your widget's look and name.",
-    href: "/settings/branding",
-    needs: "viewBranding",
-  },
-  {
-    step: "03",
-    title: "Deploy Anywhere",
-    description: "Generate a publishable key and drop the live widget onto your site.",
-    href: "/settings/api-keys",
-    needs: "manageApiKeys",
-  },
-] as const satisfies readonly {
-  step: string;
-  title: string;
-  description: string;
-  href: string;
-  needs: Permission | null;
-}[];
+const LINK = "font-semibold text-nx-teal hover:text-nx-teal-dark dark:text-nx-cyan";
+const THIS_MONTH = () => periodRange("this_month", new Date());
+
+function greeting(now: Date): string {
+  const hour = now.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function HomePage() {
   const { user } = useAuth();
   const settings = useTenantSettings();
-  const canEdit = useCanEditSettings();
   const can = usePermissions();
-  // Only the steps this role can open (the backend would refuse the others anyway)
-  const steps = WORKFLOW_STEPS.filter((item) => item.needs === null || can(item.needs));
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? "";
+  const bot = settings.data?.chatbot_name;
+  const languages = settings.data?.languages.length ?? 0;
 
   return (
     <>
-      {/* Hero command banner */}
-      <section className="nexora-glass animate-nexora-glow relative overflow-hidden rounded-3xl p-6 dark:border-white/20 sm:p-8">
-        <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
-          <div className="flex max-w-xl flex-col gap-3">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-50 px-3.5 py-1 text-xs font-medium text-cyan-800 dark:border-cyan-300/30 dark:bg-white/8 dark:text-cyan-100">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300"
-                fill="currentColor"
+      <PageHeader
+        title={`${greeting(new Date())}${firstName ? `, ${firstName}` : ""}`}
+        description={
+          bot
+            ? `${bot} answers your visitors in ${languages} ${languages === 1 ? "language" : "languages"}.`
+            : "Set up and run your company's AI chatbot."
+        }
+        actions={
+          <>
+            {can("editSources") ? (
+              <Link
+                href="/knowledge"
+                className="inline-flex h-11 items-center rounded-[10px] border border-nx-field bg-white px-[18px] text-sm font-semibold text-nx-ink hover:bg-nx-page dark:border-[#2a4b55] dark:bg-transparent dark:text-[#e6f0f3]"
               >
-                <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-              </svg>
-              AI Command Center
-            </span>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
-              Welcome,{" "}
-              <span className="bg-gradient-to-r from-cyan-600 via-sky-600 to-purple-600 bg-clip-text text-transparent dark:from-cyan-300 dark:via-sky-400 dark:to-purple-400">
-                {user?.name}
-              </span>
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-              Monitor your AI assistant, keep knowledge sources verified, and customize the live
-              chat experience for {user?.tenant.name ?? "your company"}.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {can("viewBranding") ? (
-                <Link
-                  href="/settings/branding"
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-purple-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(34,211,238,0.35),0_0_18px_rgba(168,85,247,0.28)] transition-all hover:brightness-110"
-                >
-                  {canEdit ? "Customize Assistant" : "View Assistant"}
-                  <span aria-hidden="true">→</span>
-                </Link>
-              ) : null}
-              {can("viewConversations") ? (
-                <Link
-                  href="/conversations"
-                  className="inline-flex items-center rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-800 transition-colors hover:border-slate-400 dark:border-white/20 dark:bg-white/8 dark:text-slate-100 dark:backdrop-blur-md dark:hover:border-cyan-400/45 dark:hover:bg-white/12"
-                >
-                  View Conversations
-                </Link>
-              ) : null}
-            </div>
-          </div>
+                Add knowledge
+              </Link>
+            ) : null}
+            {can("manageApiKeys") ? (
+              <Link
+                href="/settings/api-keys"
+                className="inline-flex h-11 items-center rounded-[10px] bg-nx-teal px-[18px] text-sm font-semibold text-white hover:bg-nx-teal-dark dark:bg-nx-cyan dark:text-nx-navy"
+              >
+                Install on your website
+              </Link>
+            ) : null}
+          </>
+        }
+      />
 
-          <div className="shrink-0">
-            <NexoraBot
-              compact
-              bubbleText={
-                settings.data?.chatbot_name
-                  ? `${settings.data.chatbot_name} online`
-                  : "Hi! Can I help?"
-              }
-              subText={settings.data ? `v${settings.data.version} active` : "Ready"}
-            />
-          </div>
-        </div>
-      </section>
-
-      {settings.isPending ? <Spinner /> : null}
       {settings.isError ? (
         <FormMessage kind="error">{errorMessage(settings.error)}</FormMessage>
       ) : null}
-      {settings.data && can("viewBranding") ? (
-        <>
-          {settings.data.version === 1 && canEdit ? (
-            <FormMessage kind="success">
-              Your chatbot still has the default look.{" "}
-              <Link href="/onboarding" className="font-medium underline">
-                Set up your branding
-              </Link>
-            </FormMessage>
-          ) : null}
-          <Card title="Your chatbot">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex flex-col gap-3 text-sm text-slate-600 dark:text-slate-300">
-                <p className="text-base text-slate-900 dark:text-slate-100">
-                  <span className="font-semibold text-cyan-700 dark:text-cyan-300">
-                    {settings.data.chatbot_name}
-                  </span>{" "}
-                  for {settings.data.display_name}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {settings.data.languages.map((lang) => (
-                    <span
-                      key={lang}
-                      className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-700 dark:border-white/15 dark:bg-white/8 dark:text-slate-200"
-                    >
-                      {lang}
-                    </span>
-                  ))}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Languages: {settings.data.languages.join(", ")} · Settings version{" "}
-                  {settings.data.version}
-                </p>
-                <Link
-                  href="/settings/branding"
-                  className="w-fit font-medium text-cyan-700 hover:underline dark:text-cyan-300 dark:hover:text-cyan-200"
-                >
-                  {canEdit ? "Edit branding" : "View branding"} →
-                </Link>
-              </div>
-              <ChatPreview branding={{ ...settings.data, logoUrl: settings.data.logo_url }} />
-            </div>
-          </Card>
-        </>
-      ) : null}
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <SourcesCard />
-        <LearnedAnswersCard />
-        <ApiKeysCard />
-      </div>
+      <Setup />
+      <StatusCards />
 
-      {/* Step-by-step workflow strip */}
-      {steps.length > 0 ? (
-        <section className="nexora-glass rounded-2xl p-6 dark:border-white/18">
-          <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              How Nexora Works
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              From knowledge to a live AI widget
-            </p>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {steps.map((item) => (
+      <div className="flex flex-wrap gap-4">
+        <Unanswered bot={bot} />
+        {can("viewBranding") && settings.data ? (
+          <section
+            aria-labelledby="preview-title"
+            className="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5 rounded-2xl bg-nx-navy px-6 py-[22px] text-[#cfe3e8] dark:border dark:border-nx-line-dark"
+          >
+            <div className="flex items-baseline justify-between">
+              <h2 id="preview-title" className="text-lg font-semibold text-white">
+                Live preview
+              </h2>
               <Link
-                key={item.step}
-                href={item.href}
-                className="group relative flex flex-col gap-2 rounded-xl border border-slate-200 bg-white/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/45 dark:border-white/15 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                href="/settings/branding"
+                className="text-[13px] text-[#7fe6ec] hover:underline"
               >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/30 to-purple-500/30 font-mono text-xs font-semibold text-cyan-800 ring-1 ring-cyan-300/40 dark:text-cyan-200">
-                  {item.step}
-                </span>
-                <h3 className="text-sm font-semibold text-slate-900 group-hover:text-cyan-700 dark:text-white dark:group-hover:text-cyan-200">
-                  {item.title}
-                </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {item.description}
-                </p>
+                {can("editSettings") ? "Edit branding" : "View branding"}
               </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <div className="text-sm">
-        <BackendStatus />
+            </div>
+            <ChatPreview branding={{ ...settings.data, logoUrl: settings.data.logo_url }} />
+          </section>
+        ) : null}
       </div>
     </>
   );
 }
 
-/** "3 ready, 1 waiting for review" with a link (F03). */
-function SourcesCard() {
+// ---------------------------------------------------------------------
+// Setup: the steps this role can do, ticked from real data
+// ---------------------------------------------------------------------
+type Step = { title: string; detail: string; href: string; done: boolean | undefined };
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function Setup() {
   const can = usePermissions();
-  const allowed = can("viewSources");
-  const ready = useSourceCount("ready", allowed);
-  const pending = useSourceCount("pending", allowed);
-  if (!allowed) return null;
+  const settings = useTenantSettings();
+  const ready = useSourceCount("ready", can("viewSources"));
+  const keys = useApiKeys({ page: 1, includeRevoked: false }, can("manageApiKeys"));
+  const summary = useSummary(THIS_MONTH(), can("viewAnalytics"));
+
+  const steps: Step[] = [];
+  if (can("viewBranding")) {
+    const branded = settings.data ? settings.data.version > 1 : undefined;
+    steps.push({
+      title: "Brand it",
+      detail: branded ? "Name, colours and logo saved" : "Name, colours, logo, greeting",
+      href: "/settings/branding",
+      done: branded,
+    });
+  }
+  if (can("viewSources")) {
+    const count = ready.data;
+    steps.push({
+      title: "Add knowledge",
+      detail:
+        count === undefined
+          ? "Websites and documents"
+          : `${plural(count, "source", "sources")} ready`,
+      href: "/knowledge",
+      done: count === undefined ? undefined : count > 0,
+    });
+  }
+  if (can("manageApiKeys")) {
+    const total = keys.data?.total;
+    steps.push({
+      title: "Install",
+      detail: total
+        ? `${plural(total, "active key", "active keys")}`
+        : "Put the chat on your website",
+      href: "/settings/api-keys",
+      done: total === undefined ? undefined : total > 0,
+    });
+  }
+  if (can("viewAnalytics")) {
+    const asked = summary.data?.conversations;
+    steps.push({
+      title: "Test it",
+      detail: asked
+        ? `${plural(asked, "conversation", "conversations")} this month`
+        : "Ask a few real questions",
+      href: "/analytics",
+      done: asked === undefined ? undefined : asked > 0,
+    });
+  }
+  if (steps.length < 2) return null;
+
+  const done = steps.filter((step) => step.done).length;
   return (
-    <Card title="Knowledge">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          <span className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">
-            {ready.data ?? "…"}
-          </span>{" "}
-          ready ·{" "}
-          <span className="text-lg font-semibold text-cyan-700 dark:text-cyan-300">
-            {pending.data ?? "…"}
-          </span>{" "}
-          waiting for review
-        </p>
-        <Link
-          href="/knowledge"
-          className="text-sm font-medium text-cyan-700 hover:underline dark:text-cyan-300"
-        >
-          {pending.data && can("reviewSources") ? "Review sources" : "Manage sources"} →
-        </Link>
+    <section aria-labelledby="setup-title" className="nexora-glass rounded-2xl px-6 py-[22px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="setup-title" className="text-lg font-semibold">
+          Setup
+        </h2>
+        <span className="text-[13px] text-nx-muted dark:text-[#9fc0c8]">
+          {done} of {steps.length} done
+        </span>
       </div>
-    </Card>
+      <div
+        role="progressbar"
+        aria-label="Setup progress"
+        aria-valuemin={0}
+        aria-valuemax={steps.length}
+        aria-valuenow={done}
+        className="mt-3 mb-[18px] h-1.5 rounded-full bg-[#e6eef1] dark:bg-nx-line-dark"
+      >
+        <div
+          className="h-1.5 rounded-full bg-nx-teal dark:bg-nx-cyan"
+          style={{ width: `${(done / steps.length) * 100}%` }}
+        />
+      </div>
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map((step) => (
+          <li key={step.title}>
+            <Link
+              href={step.href}
+              className={`flex h-full flex-col gap-1.5 rounded-xl p-3.5 ${
+                step.done === false
+                  ? "border-[1.5px] border-nx-teal bg-nx-tint dark:border-nx-cyan dark:bg-nx-cyan/8"
+                  : "border border-nx-line dark:border-nx-line-dark"
+              }`}
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <StepMark done={step.done === true} />
+                {step.title} <span className="sr-only">{step.done ? "(done)" : "(to do)"}</span>
+              </span>
+              <span className="text-[13px] text-nx-muted dark:text-[#9fc0c8]">{step.detail}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
-/** "2 answers waiting for review" with a link (F07); reviewers only. */
-function LearnedAnswersCard() {
-  const can = usePermissions();
-  const allowed = can("reviewCandidates");
-  const pending = useCandidateCount("pending", allowed);
-  if (!allowed) return null;
-  return (
-    <Card title="Learned answers">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          <span className="text-lg font-semibold text-cyan-700 dark:text-cyan-300">
-            {pending.data ?? "…"}
-          </span>{" "}
-          {pending.data === 1 ? "answer" : "answers"} from agents waiting for review
-        </p>
-        <Link
-          href="/knowledge/candidates"
-          className="text-sm font-medium text-cyan-700 hover:underline dark:text-cyan-300"
-        >
-          Review learned answers →
-        </Link>
-      </div>
-    </Card>
+function StepMark({ done }: { done: boolean }) {
+  return done ? (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0">
+      <circle cx="12" cy="12" r="10" className="fill-nx-teal dark:fill-nx-cyan" />
+      <path
+        d="M7 12l3 3 7-7"
+        fill="none"
+        strokeWidth="2.2"
+        className="stroke-white dark:stroke-nx-navy"
+      />
+    </svg>
+  ) : (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0">
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        strokeWidth="2"
+        className="stroke-nx-teal dark:stroke-nx-cyan"
+      />
+    </svg>
   );
 }
 
-/** "2 active keys" with a link (F03); owners and admins only. */
-function ApiKeysCard() {
-  const can = usePermissions();
-  if (!can("manageApiKeys")) return null;
-  return <ApiKeysSummary />;
+// ---------------------------------------------------------------------
+// Status cards
+// ---------------------------------------------------------------------
+function StatusCard({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="nexora-glass min-w-0 flex-[1_1_200px] rounded-[14px] p-[18px]">
+      <div className="text-[13px] text-nx-muted dark:text-[#9fc0c8]">{label}</div>
+      <div className="mt-2 font-display text-2xl font-semibold">{value}</div>
+      {children ? <div className="mt-1 text-[13px]">{children}</div> : null}
+    </div>
+  );
 }
 
-function ApiKeysSummary() {
-  const keys = useApiKeys({ page: 1, includeRevoked: false });
-  const total = keys.data?.total;
+function StatusCards() {
+  const can = usePermissions();
+  const sources = can("viewSources");
+  const analytics = can("viewAnalytics");
+  const reviews = can("reviewCandidates");
+  const ready = useSourceCount("ready", sources);
+  const failed = useSourceCount("failed", sources);
+  const pending = useSourceCount("pending", sources);
+  const summary = useSummary(THIS_MONTH(), analytics);
+  const candidates = useCandidateCount("pending", reviews);
+  if (!sources && !analytics && !reviews) return null;
+  const unanswered = summary.data?.unanswered_questions;
+
   return (
-    <Card title="API keys">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {total === undefined ? (
-            "…"
+    <section aria-label="Status" className="flex flex-wrap gap-4">
+      {sources ? (
+        <StatusCard label="Knowledge" value={`${ready.data ?? "…"} ready`}>
+          {failed.data ? (
+            <Link
+              href="/knowledge?status=failed"
+              className="font-semibold text-[#b3261e] hover:underline dark:text-rose-300"
+            >
+              {failed.data} failed: see why
+            </Link>
+          ) : pending.data ? (
+            <Link href="/knowledge?status=pending" className={LINK}>
+              {pending.data} waiting for review
+            </Link>
           ) : (
-            <>
-              <span className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">
-                {total}
-              </span>{" "}
-              active {total === 1 ? "key" : "keys"}
-            </>
+            <Link href="/knowledge" className={LINK}>
+              Manage sources
+            </Link>
           )}
-        </p>
-        <Link
-          href="/settings/api-keys"
-          className="text-sm font-medium text-cyan-700 hover:underline dark:text-cyan-300"
-        >
-          {total === 0 ? "Create your first key" : "Manage keys"} →
+        </StatusCard>
+      ) : null}
+      {analytics ? (
+        <>
+          <StatusCard label="Conversations this month" value={summary.data?.conversations ?? "…"}>
+            <Link href="/analytics" className={LINK}>
+              Open analytics
+            </Link>
+          </StatusCard>
+          <StatusCard
+            label="Unanswered this month"
+            value={
+              <span className={unanswered ? "text-[#8a4b00] dark:text-amber-300" : ""}>
+                {unanswered ?? "…"}
+              </span>
+            }
+          />
+        </>
+      ) : null}
+      {reviews ? (
+        <StatusCard label="Learned answers to review" value={candidates.data ?? "…"}>
+          <Link href="/knowledge/candidates" className={LINK}>
+            Review
+          </Link>
+        </StatusCard>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Questions the chatbot could not answer (this month, most asked first)
+// ---------------------------------------------------------------------
+function Unanswered({ bot }: { bot: string | undefined }) {
+  const can = usePermissions();
+  if (!can("viewAnalytics")) return null;
+  return <UnansweredList bot={bot} canAdd={can("editSources")} />;
+}
+
+function UnansweredList({ bot, canAdd }: { bot: string | undefined; canAdd: boolean }) {
+  const questions = useUnansweredQuestions(THIS_MONTH(), 1);
+  const items = questions.data?.items.slice(0, 3) ?? [];
+  return (
+    <section
+      aria-labelledby="unanswered-title"
+      className="nexora-glass min-w-0 flex-[2_1_420px] rounded-2xl px-6 py-[22px]"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="unanswered-title" className="text-lg font-semibold">
+          Questions {bot ?? "the chatbot"} couldn&apos;t answer
+        </h2>
+        <Link href="/analytics" className={`text-[13px] ${LINK}`}>
+          All in Analytics
         </Link>
       </div>
-    </Card>
+      {questions.isError ? (
+        <p className="mt-3 text-sm text-[#b3261e]">{errorMessage(questions.error)}</p>
+      ) : items.length === 0 ? (
+        <p className="mt-3.5 text-sm text-nx-muted dark:text-[#9fc0c8]">
+          {questions.isPending ? "Loading…" : "None this month."}
+        </p>
+      ) : (
+        <ul className="mt-3.5 flex flex-col">
+          {items.map((item) => (
+            <li
+              key={item.question}
+              className="flex flex-wrap items-center gap-3 border-t border-[#edf2f4] py-3 dark:border-nx-line-dark"
+            >
+              <span className="min-w-0 flex-[1_1_220px] text-sm break-words">
+                &ldquo;{item.question}&rdquo;
+              </span>
+              <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                Asked {item.count}× · {formatDate(item.last_asked_at)}
+              </span>
+              {canAdd ? (
+                <Link href="/knowledge" className={`text-[13px] ${LINK}`}>
+                  Add knowledge
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

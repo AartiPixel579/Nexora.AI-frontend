@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The frame of every logged-in page: the menu on the left (large screens) and a top bar.
+ * The frame of every logged-in page (mockup, decision 0010): the dark navy menu on the left
+ * (large screens), grouped as Overview / Set up / Operate / Manage, and a slim top bar.
  * On small screens the menu folds into the ☰ button, which opens it as a panel.
  * Links a role cannot use are not shown (`needs`), and hidden features (decision 0031)
  * remove their permission, so their links disappear too.
@@ -15,44 +16,71 @@ import { usePermissions, type Permission } from "@/lib/roles";
 
 import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { Button } from "./ui";
 
 type NavLink = { href: string; label: string; icon: string; needs?: Permission };
+type NavGroup = { label: string; links: NavLink[] };
 
-/** Icon paths (24x24, stroke) */
+/** Icon paths (24x24, stroke), as in the mockup */
 const ICONS = {
-  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
-  book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7",
-  spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
-  chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  book: "M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6M8 11h6",
+  spark: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z",
+  chat: "M4 5h16v11H9l-5 4z",
   form: "M6 3h9l5 5v13H6zM14 3v6h6M9 13h7M9 17h5",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
-  key: "M15 7a4 4 0 1 1-3.9 4.9L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0 1 15 7z",
-  team: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8",
-  brush: "M9 15c-2 0-4 1.5-4 4 2 0 4-1 4-1M14 4l6 6-8 8-6-6z",
+  code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
+  team: "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5.5M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  palette:
+    "M12 21a9 9 0 1 1 9-9c0 1.7-1.3 3-3 3h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 21zM8.5 10.5h.01M12 7.5h.01M15.5 10.5h.01",
 } as const;
 
-export const LINKS: NavLink[] = [
-  { href: "/", label: "Home", icon: ICONS.home },
-  { href: "/knowledge", label: "Knowledge", icon: ICONS.book, needs: "viewSources" },
+/**
+ * The menu in the mockup's groups (decision 0010). Only pages that exist; a role sees only
+ * what it may open. "Install" is the API keys page (website code, domains, developer keys).
+ */
+export const GROUPS: NavGroup[] = [
+  { label: "Overview", links: [{ href: "/", label: "Home", icon: ICONS.home }] },
   {
-    href: "/knowledge/candidates",
-    label: "Learned answers",
-    icon: ICONS.spark,
-    needs: "reviewCandidates",
+    label: "Set up",
+    links: [
+      { href: "/knowledge", label: "Knowledge", icon: ICONS.book, needs: "viewSources" },
+      { href: "/forms", label: "Forms", icon: ICONS.form, needs: "viewForms" },
+      {
+        href: "/settings/branding",
+        label: "Branding",
+        icon: ICONS.palette,
+        needs: "viewBranding",
+      },
+      { href: "/settings/api-keys", label: "Install", icon: ICONS.code, needs: "manageApiKeys" },
+    ],
   },
   {
-    href: "/conversations",
-    label: "Conversations",
-    icon: ICONS.chat,
-    needs: "viewConversations",
+    label: "Operate",
+    links: [
+      {
+        href: "/conversations",
+        label: "Conversations",
+        icon: ICONS.chat,
+        needs: "viewConversations",
+      },
+      {
+        href: "/knowledge/candidates",
+        label: "Learned answers",
+        icon: ICONS.spark,
+        needs: "reviewCandidates",
+      },
+    ],
   },
-  { href: "/forms", label: "Forms", icon: ICONS.form, needs: "viewForms" },
-  { href: "/analytics", label: "Analytics", icon: ICONS.chart, needs: "viewAnalytics" },
-  { href: "/settings/api-keys", label: "API keys", icon: ICONS.key, needs: "manageApiKeys" },
-  { href: "/settings/team", label: "Team", icon: ICONS.team, needs: "manageTeam" },
-  { href: "/settings/branding", label: "Branding", icon: ICONS.brush, needs: "viewBranding" },
+  {
+    label: "Manage",
+    links: [
+      { href: "/analytics", label: "Analytics", icon: ICONS.chart, needs: "viewAnalytics" },
+      { href: "/settings/team", label: "Team", icon: ICONS.team, needs: "manageTeam" },
+    ],
+  },
 ];
+
+export const LINKS: NavLink[] = GROUPS.flatMap((group) => group.links);
 
 function Icon({ path }: { path: string }) {
   return (
@@ -71,19 +99,37 @@ function Icon({ path }: { path: string }) {
   );
 }
 
-function Logo({ name }: { name: string }) {
+/** The product mark and name; the company's name underneath. */
+function Logo({ company, onDark = false }: { company: string; onDark?: boolean }) {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-purple-500 text-white shadow-[0_0_18px_rgba(34,211,238,0.35)]"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-          <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-        </svg>
-      </span>
-      <span className="truncate font-semibold tracking-tight text-slate-900 dark:text-white">
-        {name}
+      <svg aria-hidden="true" viewBox="0 0 30 30" className="h-[30px] w-[30px] shrink-0">
+        <rect
+          x="1"
+          y="1"
+          width="28"
+          height="28"
+          rx="9"
+          fill="#13323C"
+          stroke="#2FD8E0"
+          strokeWidth="1.5"
+        />
+        <rect x="8" y="10" width="4" height="9" rx="2" fill="#2FD8E0" />
+        <rect x="18" y="10" width="4" height="9" rx="2" fill="#2FD8E0" />
+      </svg>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span
+          className={`font-display text-xl font-bold tracking-tight ${
+            onDark ? "text-white" : "text-nx-ink dark:text-white"
+          }`}
+        >
+          Nexora.AI
+        </span>
+        <span
+          className={`truncate text-xs ${onDark ? "text-[#9fc0c8]" : "text-nx-muted dark:text-[#9fc0c8]"}`}
+        >
+          {company}
+        </span>
       </span>
     </Link>
   );
@@ -100,52 +146,97 @@ function isActive(pathname: string, href: string, links: NavLink[]): boolean {
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const can = usePermissions();
   const pathname = usePathname();
-  const shown = LINKS.filter((link) => !link.needs || can(link.needs));
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    links: group.links.filter((link) => !link.needs || can(link.needs)),
+  })).filter((group) => group.links.length > 0);
+  const shown = groups.flatMap((group) => group.links);
   return (
-    <nav aria-label="Main" className="flex flex-col gap-0.5 text-sm">
-      {shown.map((link) => {
-        const active = isActive(pathname, link.href, shown);
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
-              active
-                ? "bg-slate-900 font-semibold text-white dark:bg-gradient-to-r dark:from-cyan-400/18 dark:to-purple-500/14 dark:text-white dark:ring-1 dark:ring-cyan-400/30"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/6 dark:hover:text-white"
+    <nav aria-label="Main" className="flex flex-col text-sm">
+      {groups.map((group, index) => (
+        <div key={group.label} className="flex flex-col gap-0.5">
+          <p
+            className={`px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-[#7fa4ae] uppercase ${
+              index === 0 ? "pt-2" : "pt-[18px]"
             }`}
           >
-            <Icon path={link.icon} />
-            {link.label}
-          </Link>
-        );
-      })}
+            {group.label}
+          </p>
+          {group.links.map((link) => {
+            const active = isActive(pathname, link.href, shown);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-2.5 rounded-[10px] p-2.5 transition-colors ${
+                  active
+                    ? "bg-nx-active text-white"
+                    : "text-[#cfe3e8] hover:bg-white/6 hover:text-white"
+                }`}
+              >
+                <Icon path={link.icon} />
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return (
+    (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")
+  ).toUpperCase();
+}
+
+/** Bottom of the menu (mockup): your initials, name and role, log out; and the colour theme. */
 function Account({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   if (!user) return null;
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+    <div className="flex flex-col gap-3">
       <ThemeSwitch />
-      <Link
-        href="/settings/profile"
-        onClick={onNavigate}
-        aria-label={`Profile: ${user.name}`}
-        className="flex flex-col rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-white/6"
-      >
-        <span className="truncate font-medium text-slate-900 dark:text-white">{user.name}</span>
-        <span className="text-xs text-slate-500 capitalize dark:text-slate-400">
-          {user.role.replace("_", " ")}
+      <div className="flex items-center gap-2.5 border-t border-nx-line-dark px-2.5 pt-3">
+        <span
+          aria-hidden="true"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2a4b55] text-[13px] font-semibold text-white"
+        >
+          {initials(user.name)}
         </span>
-      </Link>
-      <Button variant="secondary" onClick={() => void logout()}>
-        Log out
-      </Button>
+        <Link
+          href="/settings/profile"
+          onClick={onNavigate}
+          aria-label={`Profile: ${user.name}`}
+          className="flex min-w-0 flex-1 flex-col rounded-md hover:underline"
+        >
+          <span className="truncate text-[13px] font-semibold text-white">{user.name}</span>
+          <span className="text-xs text-[#9fc0c8] capitalize">{user.role.replace("_", " ")}</span>
+        </Link>
+        <button
+          type="button"
+          aria-label="Log out"
+          onClick={() => void logout()}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-[#9fc0c8] hover:bg-white/6 hover:text-white"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }
@@ -176,10 +267,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen lg:pl-64">
-      {/* Large screens: the menu stays on the left */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-6 border-r border-slate-200 bg-white/85 px-4 py-5 backdrop-blur-xl lg:flex dark:border-white/10 dark:bg-[#070C18]/85">
-        <Logo name={user.tenant.name} />
+    <div className="min-h-screen lg:pl-[248px]">
+      {/* Large screens: the menu stays on the left, dark navy in both themes */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col gap-4 bg-nx-navy px-3.5 py-5 lg:flex dark:border-r dark:border-nx-line-dark">
+        <div className="px-2 pb-2">
+          <Logo company={user.tenant.name} onDark />
+        </div>
         <div className="flex-1 overflow-y-auto">
           <NavList />
         </div>
@@ -187,7 +280,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Top bar: ☰ on small screens; notifications everywhere */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur-xl sm:px-6 dark:border-white/10 dark:bg-[#060A14]/75">
+      <header className="sticky top-0 z-20 flex items-center gap-3 bg-nx-page/90 px-4 py-3 backdrop-blur sm:px-10 dark:bg-[#08161c]/90">
         <button
           ref={menuButton}
           type="button"
@@ -195,7 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-expanded={menuOpen}
           aria-controls="app-menu"
           onClick={() => setOpenedOn(pathname)}
-          className="rounded-lg border border-slate-200 p-2 text-slate-700 lg:hidden dark:border-white/12 dark:text-slate-200"
+          className="rounded-[10px] border border-nx-field p-2 text-nx-ink lg:hidden dark:border-[#2a4b55] dark:text-[#e6f0f3]"
         >
           <svg
             aria-hidden="true"
@@ -210,7 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </svg>
         </button>
         <div className="min-w-0 lg:hidden">
-          <Logo name={user.tenant.name} />
+          <Logo company={user.tenant.name} />
         </div>
         <div className="ml-auto flex items-center gap-3">
           <NotificationBell />
@@ -233,10 +326,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-6 overflow-y-auto bg-white px-4 py-5 shadow-2xl dark:bg-[#070C18]"
+            className="absolute inset-y-0 left-0 flex w-[272px] max-w-[85vw] flex-col gap-4 overflow-y-auto bg-nx-navy px-3.5 py-5 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-2">
-              <Logo name={user.tenant.name} />
+              <Logo company={user.tenant.name} onDark />
               <button
                 type="button"
                 aria-label="Close menu"
@@ -244,7 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   closeMenu();
                   menuButton.current?.focus();
                 }}
-                className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/8"
+                className="rounded-lg p-2 text-[#cfe3e8] hover:bg-white/8"
               >
                 <svg
                   aria-hidden="true"
@@ -267,9 +360,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
-        {children}
-      </main>
+      <main className="flex flex-col gap-6 px-4 pt-2 pb-8 sm:px-10">{children}</main>
     </div>
   );
 }

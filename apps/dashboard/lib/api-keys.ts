@@ -8,7 +8,10 @@ import { unwrap } from "./errors";
 
 export const API_KEYS_KEY = ["api-keys"] as const;
 
-export function useApiKeys({ page, includeRevoked }: { page: number; includeRevoked: boolean }) {
+export function useApiKeys(
+  { page, includeRevoked }: { page: number; includeRevoked: boolean },
+  enabled = true,
+) {
   return useQuery({
     queryKey: [...API_KEYS_KEY, { page, includeRevoked }],
     queryFn: async () =>
@@ -18,6 +21,7 @@ export function useApiKeys({ page, includeRevoked }: { page: number; includeRevo
         }),
       ),
     placeholderData: keepPreviousData, // no flicker when changing page
+    enabled,
   });
 }
 

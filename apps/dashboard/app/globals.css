@@ -3,22 +3,49 @@
 /* Dark mode = the class "nexora-dark" on <html> (lib/theme.ts), not only the device setting */
 @custom-variant dark (&:where(.nexora-dark, .nexora-dark *));
 
+/*
+ * Look of the dashboard (frontend decision 0010, the manager's mockup): a light page with a
+ * dark navy menu, white cards, teal buttons; headings in Space Grotesk, text in Inter
+ * (app/layout.tsx loads both). Dark mode keeps the same shapes on navy.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --color-nx-ink: #0f1c24;
+  --color-nx-muted: #4a5c66;
+  --color-nx-line: #dce5ea;
+  --color-nx-field: #c9d6dc;
+  --color-nx-page: #f4f7f9;
+  --color-nx-navy: #0b1d24;
+  --color-nx-navy-2: #13323c;
+  --color-nx-active: #16424d;
+  --color-nx-teal: #0e7c86;
+  --color-nx-teal-dark: #0a5f67;
+  --color-nx-cyan: #2fd8e0;
+  --color-nx-tint: #eef8f9;
+  --color-nx-card-dark: #10262e;
+  --color-nx-line-dark: #1e3a44;
+}
+
 /* Page colours: light by default, dark when "nexora-dark" is on <html> */
 html {
-  background-color: #f4f7fb;
-  color: #0f172a;
+  background-color: #f4f7f9;
+  color: #0f1c24;
 }
 
 html.nexora-dark {
-  background-color: #060a14;
-  color: #f1f5f9;
+  background-color: #08161c;
+  color: #e6f0f3;
 }
 
-/*
- * Nexora.AI Futuristic Dark Glassmorphism + Motion Design System
- * Inspired by AI Website Motion (obsidian + neon cyan/lime/emerald glows)
- * and AstraAI (deep space-navy + frosted glass + gradient typography).
- */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Motion: the robot mascot and small entrances (all off for "reduce motion") */
 
 @keyframes nexora-float {
   0%,
@@ -149,23 +176,15 @@ html.nexora-dark {
   background-size: 48px 48px;
 }
 
-/* Glassmorphic panel helper: frosted white in light mode, deep glass in dark mode */
+/* Card: white with a light border (light mode), navy with a darker border (dark mode) */
 .nexora-glass {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  background: #ffffff;
+  border: 1px solid #dce5ea;
 }
 
 .nexora-dark .nexora-glass {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(9, 14, 26, 0.86) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(56, 232, 255, 0.14);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #10262e;
+  border: 1px solid #1e3a44;
 }
 
 /*
@@ -178,9 +197,9 @@ html.nexora-dark {
 }
 
 .nexora-dark :where(input, select, textarea):not(.nexora-preserve-light *) {
-  background-color: rgba(6, 10, 20, 0.72);
-  color: #f1f5f9;
-  border-color: rgba(148, 163, 184, 0.24);
+  background-color: #0b1d24;
+  color: #e6f0f3;
+  border-color: #2a4b55;
 }
 
 .nexora-dark :where(input, select, textarea)::placeholder {
@@ -188,64 +207,63 @@ html.nexora-dark {
 }
 
 .nexora-dark :where(table, thead, tbody, tr, th, td) {
-  border-color: rgba(148, 163, 184, 0.16);
+  border-color: #1e3a44;
 }
 
 .nexora-dark :where(thead) {
-  background-color: rgba(15, 23, 42, 0.85);
+  background-color: #0d222a;
 }
 
 .nexora-dark .bg-white:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  background-color: rgba(13, 21, 36, 0.76);
-  backdrop-filter: blur(14px);
+  background-color: #10262e;
 }
 
 .nexora-dark .bg-slate-50:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  background-color: rgba(15, 23, 42, 0.58);
+  background-color: #0d222a;
 }
 
 .nexora-dark .bg-slate-100:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  background-color: rgba(30, 41, 59, 0.65);
+  background-color: #16323c;
 }
 
 .nexora-dark .text-slate-900:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  color: #f8fafc;
+  color: #f3f8fa;
 }
 
 .nexora-dark .text-slate-800:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  color: #e2e8f0;
+  color: #dceaee;
 }
 
 .nexora-dark .text-slate-700:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  color: #cbd5e1;
+  color: #c3d6dc;
 }
 
 .nexora-dark .text-slate-600:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  color: #94a3b8;
+  color: #9fc0c8;
 }
 
 .nexora-dark .text-slate-500:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  color: #94a3b8;
+  color: #9fc0c8;
 }
 
 .nexora-dark .border-slate-200:not(.nexora-preserve-light):not(.nexora-preserve-light *),
 .nexora-dark .border-slate-300:not(.nexora-preserve-light):not(.nexora-preserve-light *) {
-  border-color: rgba(56, 232, 255, 0.14);
+  border-color: #1e3a44;
 }
 
 .nexora-dark .divide-slate-100 > :not(:last-child),
 .nexora-dark .divide-slate-200 > :not(:last-child) {
-  border-color: rgba(148, 163, 184, 0.12);
+  border-color: #1e3a44;
 }
 
 .nexora-dark .text-indigo-700,
 .nexora-dark .text-indigo-600 {
-  color: #38e8ff;
+  color: #2fd8e0;
 }
 
 .nexora-dark .bg-indigo-50\/50,
 .nexora-dark .bg-indigo-50 {
-  background-color: rgba(56, 232, 255, 0.08);
+  background-color: rgba(47, 216, 224, 0.08);
 }
 
 .nexora-dark .hover\:bg-slate-50:hover,
@@ -323,10 +341,10 @@ html.nexora-dark {
 /* File pickers ("Choose file"): a clear button in both themes (it was white on white) */
 input[type="file"]::file-selector-button {
   margin-right: 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.5rem;
-  background-color: #f1f5f9;
-  color: #0f172a;
+  border: 1px solid #c9d6dc;
+  border-radius: 0.625rem;
+  background-color: #ffffff;
+  color: #0f1c24;
   padding: 0.45rem 0.85rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -334,11 +352,11 @@ input[type="file"]::file-selector-button {
 }
 
 .nexora-dark input[type="file"] {
-  color: #cbd5e1;
+  color: #c3d6dc;
 }
 
 .nexora-dark input[type="file"]::file-selector-button {
-  border-color: rgba(56, 232, 255, 0.35);
-  background-color: rgba(56, 232, 255, 0.12);
-  color: #e0f2fe;
+  border-color: #2a4b55;
+  background-color: #13323c;
+  color: #e6f0f3;
 }

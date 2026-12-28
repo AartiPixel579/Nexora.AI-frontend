@@ -90,13 +90,14 @@ export function useUsage() {
   });
 }
 
-/** Totals for a period. */
-export function useSummary(period: Period) {
+/** Totals for a period (`enabled` false: not asked, e.g. for roles without analytics). */
+export function useSummary(period: Period, enabled = true) {
   return useQuery({
     queryKey: [...ANALYTICS_KEY, "summary", period],
     queryFn: async () =>
       unwrap(await api.GET("/v1/analytics/summary", { params: { query: period } })),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
