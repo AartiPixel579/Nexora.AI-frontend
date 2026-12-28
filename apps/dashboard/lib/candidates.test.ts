@@ -16,6 +16,8 @@ function candidate(overrides: Partial<KnowledgeCandidate> = {}): KnowledgeCandid
     review_note: null,
     knowledge_source_id: null,
     created_at: "2026-12-08T10:00:00Z",
+    query_type: null,
+    answered_by: null,
     reviewed_by: null,
     reviewed_at: null,
     ...overrides,

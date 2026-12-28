@@ -30,8 +30,10 @@ const RULES = {
   editSources: ["owner", "admin", "knowledge_editor"],
   /** Approve or reject pending sources */
   reviewSources: ["owner", "admin"],
-  /** Review answers that agents offered as knowledge (/v1/knowledge-candidates, F07) */
+  /** Learned answers: see and edit what handoff specialists offered (/v1/knowledge-candidates) */
   reviewCandidates: ["owner", "admin", "knowledge_editor"],
+  /** Approve or reject a learned answer: owner and admin only (backend 0013 update, BRD) */
+  approveCandidates: ["owner", "admin"],
   /** Analytics and plan usage (/v1/analytics/*, /v1/usage, F11) */
   viewAnalytics: ["owner", "admin"],
   /** Chat history with the sources of each answer (chat-service; handoff specialists) */
@@ -44,7 +46,7 @@ export type Permission = keyof typeof RULES;
 
 /** Permissions a hidden feature takes away from every role (backend decision 0031). */
 const HIDDEN_PERMISSIONS: Partial<Record<HiddenFeature, readonly Permission[]>> = {
-  learned_answers: ["reviewCandidates"],
+  learned_answers: ["reviewCandidates", "approveCandidates"],
 };
 
 export function roleCan(

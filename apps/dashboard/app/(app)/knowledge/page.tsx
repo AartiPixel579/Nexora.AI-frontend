@@ -1,7 +1,6 @@
 "use client";
 
 /** Knowledge (F03): add websites and documents, review them and watch them get ready. */
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 
@@ -25,7 +24,6 @@ export default function KnowledgePage() {
   const props = {
     canEdit: can("editSources"),
     canReview: can("reviewSources"),
-    canReviewCandidates: can("reviewCandidates"),
   };
   // ?status=pending (from the notification bell) reads search params: needs Suspense
   return (
@@ -42,12 +40,11 @@ function KnowledgeFromUrl(props: KnowledgeProps) {
   return <Knowledge key={status} {...props} initialStatus={status} />;
 }
 
-type KnowledgeProps = { canEdit: boolean; canReview: boolean; canReviewCandidates: boolean };
+type KnowledgeProps = { canEdit: boolean; canReview: boolean };
 
 function Knowledge({
   canEdit,
   canReview,
-  canReviewCandidates,
   initialStatus,
 }: KnowledgeProps & { initialStatus: KnowledgeSourceStatus | "" }) {
   const [page, setPage] = useState(1);
@@ -64,23 +61,7 @@ function Knowledge({
     <>
       <PageHeader
         title="Knowledge"
-        description={
-          <>
-            Websites and documents your assistant answers from. New sources and new versions wait
-            for an owner or admin to approve them.
-            {canReviewCandidates ? (
-              <>
-                {" "}
-                <Link
-                  href="/knowledge/candidates"
-                  className="font-medium text-nx-teal hover:underline dark:text-nx-cyan"
-                >
-                  Review answers offered by handoff specialists
-                </Link>
-              </>
-            ) : null}
-          </>
-        }
+        description="Websites and documents your assistant answers from. New sources and new versions wait for an owner or admin to approve them."
         actions={
           canEdit && !adding ? <Button onClick={() => setAdding(true)}>Add source</Button> : null
         }

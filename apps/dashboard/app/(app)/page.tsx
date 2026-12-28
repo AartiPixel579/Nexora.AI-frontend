@@ -312,7 +312,7 @@ function StatusCards() {
       ) : null}
       {reviews ? (
         <StatusCard label="Learned answers to review" value={candidates.data ?? "…"}>
-          <Link href="/knowledge/candidates" className={LINK}>
+          <Link href="/learned-answers" className={LINK}>
             Review
           </Link>
         </StatusCard>

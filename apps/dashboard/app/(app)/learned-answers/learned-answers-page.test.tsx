@@ -1,4 +1,4 @@
-/** Learned answers (F07): list, filter, edit, approve, reject, personal data, roles. */
+/** Learned answers (F07, decision 0012): tabs, cards, edit, approve, reject, personal data, roles. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { OWNER, renderWithProviders, sessionAs } from "@/test/render";
 
-import CandidatesPage from "./page";
+import LearnedAnswersPage from "./page";
 
 const LIST = "GET /api/core/v1/knowledge-candidates";
 const ONE = "/api/core/v1/knowledge-candidates/c1";
@@ -24,6 +24,8 @@ function candidate(overrides: Record<string, unknown> = {}) {
     review_note: null,
     knowledge_source_id: null,
     created_at: "2026-12-08T10:00:00Z",
+    query_type: null,
+    answered_by: null,
     reviewed_by: null,
     reviewed_at: null,
     ...overrides,
@@ -47,32 +49,39 @@ async function openCandidate(name: string | RegExp = "How do I reset my password
 describe("Learned answers page", () => {
   it("shows pending answers first, with question, answer and actions", async () => {
     const backend = mockFetch({
-      ...sessionAs("knowledge_editor"),
+      ...sessionAs("owner"),
       [LIST]: () => page([candidate()]),
     });
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     const item = await openCandidate();
     expect(
       item.getByText("Open Settings, choose Security and click Reset password."),
     ).toBeVisible();
-    expect(item.getByText("Waiting for review")).toBeVisible();
-    expect(item.getByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(screen.getByRole("tab", { name: "Waiting for review · 1" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(item.getByRole("button", { name: "Approve and add to knowledge" })).toBeEnabled();
     expect(item.getByRole("button", { name: "Reject" })).toBeEnabled();
     expect(new URL(backend.calls(LIST)[0].url).searchParams.get("status")).toBe("pending");
   });
 
-  it("filters by status, and All sends no status", async () => {
+  it("switches between Waiting for review, Approved and Rejected", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: (request) =>
         page(new URL(request.url).searchParams.get("status") === "approved" ? [APPROVED] : []),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
-    expect(await screen.findByText("No answers here.")).toBeVisible();
-    await user.selectOptions(screen.getByLabelText("Status"), "approved");
+    expect(
+      await screen.findByText(
+        "When your team answers a handed-off question, it shows up here for review.",
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Approved" }));
 
     const item = await openCandidate();
     expect(item.getByText("Added to knowledge")).toBeVisible();
@@ -81,25 +90,30 @@ describe("Learned answers page", () => {
       "href",
       "/knowledge",
     );
-    expect(item.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(
+      item.queryByRole("button", { name: "Approve and add to knowledge" }),
+    ).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Status"), "All");
-    await waitFor(() => expect(backend.calls(LIST)).toHaveLength(3));
-    expect(new URL(backend.calls(LIST)[2].url).searchParams.has("status")).toBe(false);
+    await user.click(screen.getByRole("tab", { name: "Rejected" }));
+    expect(await screen.findByText("No rejected answers.")).toBeVisible();
+    const asked = backend.calls(LIST).map((call) => new URL(call.url).searchParams.get("status"));
+    expect(asked).toContain("rejected");
   });
 
   it("approves with an optional note; the source list is refreshed too", async () => {
     const backend = mockFetch({
-      ...sessionAs("knowledge_editor"),
+      ...sessionAs("admin"),
       [LIST]: [() => page([candidate()]), () => page([])],
       [`POST ${ONE}/approve`]: () => json(APPROVED),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
-    await user.click((await openCandidate()).getByRole("button", { name: "Approve" }));
+    await user.click(
+      (await openCandidate()).getByRole("button", { name: "Approve and add to knowledge" }),
+    );
     const dialog = screen.getByRole("dialog", { name: /add this answer/i });
-    expect(dialog).toHaveTextContent("every end user");
+    expect(dialog).toHaveTextContent("every visitor");
     await user.type(within(dialog).getByLabelText("Note (optional)"), "Good one");
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 
@@ -110,7 +124,11 @@ describe("Learned answers page", () => {
       "/knowledge",
     );
     expect(await backend.calls(`POST ${ONE}/approve`)[0].json()).toEqual({ note: "Good one" });
-    expect(await screen.findByText("No answers here.")).toBeVisible();
+    expect(
+      await screen.findByText(
+        "When your team answers a handed-off question, it shows up here for review.",
+      ),
+    ).toBeVisible();
   });
 
   it("rejects without a note (an empty body)", async () => {
@@ -120,7 +138,7 @@ describe("Learned answers page", () => {
       [`POST ${ONE}/reject`]: () => json(candidate({ status: "rejected" })),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     await user.click((await openCandidate()).getByRole("button", { name: "Reject" }));
     const dialog = screen.getByRole("dialog", { name: "Reject this answer?" });
@@ -140,16 +158,16 @@ describe("Learned answers page", () => {
     });
     const clean = candidate({ answer: "Call our helpline for a refund." });
     const backend = mockFetch({
-      ...sessionAs("knowledge_editor"),
+      ...sessionAs("owner"),
       [LIST]: [() => page([personal]), () => page([clean])],
       [`PATCH ${ONE}`]: () => json(clean),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     let item = await openCandidate();
     expect(item.getByRole("note")).toHaveTextContent("Contains personal data: a phone number.");
-    expect(item.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(item.getByRole("button", { name: "Approve and add to knowledge" })).toBeDisabled();
     expect(item.getByText("Before approving: Remove the personal data first.")).toBeVisible();
 
     await user.click(item.getByRole("button", { name: "Edit" }));
@@ -164,17 +182,19 @@ describe("Learned answers page", () => {
       answer: "Call our helpline for a refund.",
     });
     item = await openCandidate();
-    await waitFor(() => expect(item.getByRole("button", { name: "Approve" })).toBeEnabled());
+    await waitFor(() =>
+      expect(item.getByRole("button", { name: "Approve and add to knowledge" })).toBeEnabled(),
+    );
     expect(item.queryByRole("note")).not.toBeInTheDocument();
   });
 
   it("asks for a question when there is none", async () => {
     mockFetch({ ...sessionAs("owner"), [LIST]: () => page([candidate({ question: "" })]) });
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     const item = await openCandidate("Answer without a question");
     expect(item.getByText(/No question yet/)).toBeVisible();
-    expect(item.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(item.getByRole("button", { name: "Approve and add to knowledge" })).toBeDisabled();
     expect(item.getByText("Before approving: Write the question first.")).toBeVisible();
   });
 
@@ -186,9 +206,11 @@ describe("Learned answers page", () => {
         apiError(422, "personal_data_detected", { personal_data_types: ["PERSON"] }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
-    await user.click((await openCandidate()).getByRole("button", { name: "Approve" }));
+    await user.click(
+      (await openCandidate()).getByRole("button", { name: "Approve and add to knowledge" }),
+    );
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("personal_data_detected message");
@@ -201,7 +223,7 @@ describe("Learned answers page", () => {
       [`POST ${ONE}/reject`]: () => apiError(409, "conflict"),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     await user.click((await openCandidate()).getByRole("button", { name: "Reject" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject" }));
@@ -220,7 +242,7 @@ describe("Learned answers page", () => {
         }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     const item = await openCandidate();
     await user.click(item.getByRole("button", { name: "Edit" }));
@@ -233,7 +255,7 @@ describe("Learned answers page", () => {
   it("Save is disabled until something changed, and never with an empty field", async () => {
     mockFetch({ ...sessionAs("owner"), [LIST]: () => page([candidate()]) });
     const user = userEvent.setup();
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     const item = await openCandidate();
     await user.click(item.getByRole("button", { name: "Edit" }));
@@ -245,9 +267,49 @@ describe("Learned answers page", () => {
     expect(save).toBeEnabled();
   });
 
+  it("shows the query type and who answered, and explains the loop (mockup)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          candidate({
+            query_type: { id: "q1", name: "Technical" },
+            answered_by: { id: "u9", name: "Ritesh Kumar" },
+          }),
+        ]),
+    });
+    renderWithProviders(<LearnedAnswersPage />);
+
+    const item = await openCandidate();
+    expect(item.getByText("Technical")).toBeVisible();
+    expect(item.getByText(/^Answered by Ritesh Kumar · /)).toBeVisible();
+    const loop = screen.getByRole("list", { name: "How learned answers work" });
+    expect(within(loop).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(loop).getByText("You review it here")).toBeVisible();
+  });
+
+  it("older answers without a name show only the date", async () => {
+    mockFetch({ ...sessionAs("owner"), [LIST]: () => page([candidate()]) });
+    renderWithProviders(<LearnedAnswersPage />);
+
+    const item = await openCandidate();
+    expect(item.queryByText(/Answered by/)).not.toBeInTheDocument();
+  });
+
+  it("a knowledge editor edits but does not approve or reject (backend 0013 update)", async () => {
+    mockFetch({ ...sessionAs("knowledge_editor"), [LIST]: () => page([candidate()]) });
+    renderWithProviders(<LearnedAnswersPage />);
+
+    const item = await openCandidate();
+    expect(item.getByRole("button", { name: "Edit" })).toBeEnabled();
+    expect(item.queryByRole("button", { name: "Approve and add to knowledge" })).toBeNull();
+    expect(item.queryByRole("button", { name: "Reject" })).toBeNull();
+    expect(item.getByText("An owner or admin approves it into Knowledge.")).toBeVisible();
+  });
+
   it.each(["agent", "viewer"] as const)("a %s has no access", async (role) => {
     const backend = mockFetch(sessionAs(role));
-    renderWithProviders(<CandidatesPage />);
+    renderWithProviders(<LearnedAnswersPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your role has no access to learned answers.",

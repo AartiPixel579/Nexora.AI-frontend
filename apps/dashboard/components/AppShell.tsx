@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/lib/auth";
+import { useCandidateCount } from "@/lib/candidates";
 import { usePermissions, type Permission } from "@/lib/roles";
 
 import { NotificationBell } from "./NotificationBell";
@@ -62,7 +63,7 @@ export const GROUPS: NavGroup[] = [
         needs: "viewConversations",
       },
       {
-        href: "/knowledge/candidates",
+        href: "/learned-answers",
         label: "Learned answers",
         icon: ICONS.spark,
         needs: "reviewCandidates",
@@ -137,7 +138,7 @@ function Logo({ company, onDark = false }: { company: string; onDark?: boolean }
 function isActive(pathname: string, href: string, links: NavLink[]): boolean {
   if (href === "/") return pathname === "/";
   if (pathname !== href && !pathname.startsWith(href + "/")) return false;
-  // "/knowledge" is not active on "/knowledge/candidates", which has its own link
+  // A page is not active on a deeper address that has its own link
   return !links.some((other) => other.href.length > href.length && pathname.startsWith(other.href));
 }
 
@@ -176,12 +177,28 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
               >
                 <Icon path={link.icon} />
                 {link.label}
+                {link.href === "/learned-answers" ? <WaitingBadge /> : null}
               </Link>
             );
           })}
         </div>
       ))}
     </nav>
+  );
+}
+
+/** How many learned answers wait for you (owners and admins decide), as in the mockup. */
+function WaitingBadge() {
+  const can = usePermissions();
+  const waiting = useCandidateCount("pending", can("approveCandidates"));
+  if (!waiting.data) return null;
+  return (
+    <span
+      aria-label={`${waiting.data} waiting for review`}
+      className="ml-auto rounded-full bg-nx-cyan px-2 py-0.5 text-[11px] font-bold text-nx-navy"
+    >
+      {waiting.data}
+    </span>
   );
 }
 
