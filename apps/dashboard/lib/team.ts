@@ -11,7 +11,9 @@ import { ApiError, errorMessage, unwrap } from "./errors";
 
 export const TEAM_KEY = ["team"] as const;
 
-/** Every role, in the order the dashboard shows them, with what each one may do. */
+/** The roles you can give, in the order the dashboard shows them, with what each one may do.
+ * Names as in the BRD (decision 0011): "agent" is the Handoff specialist; "viewer" is no
+ * longer offered. */
 export const ROLES: { role: Role; label: string; can: string }[] = [
   { role: "owner", label: "Owner", can: "Everything, including managing owners." },
   {
@@ -24,18 +26,23 @@ export const ROLES: { role: Role; label: string; can: string }[] = [
     label: "Knowledge editor",
     can: "Add documents and websites, review learned answers. Cannot approve sources.",
   },
-  { role: "agent", label: "Agent", can: "Handles chats handed over to a person." },
-  { role: "viewer", label: "Viewer", can: "Sees knowledge and analytics. Changes nothing." },
+  {
+    role: "agent",
+    label: "Handoff specialist",
+    can: "Answers the chats the assistant hands over to a person.",
+  },
 ];
 
+/** Roles that may still be on old accounts but are never offered (decision 0011). */
+const RETIRED_LABELS: Partial<Record<Role, string>> = { viewer: "Viewer (no longer used)" };
+
 export function roleLabel(role: Role): string {
-  return ROLES.find((item) => item.role === role)?.label ?? role;
+  return ROLES.find((item) => item.role === role)?.label ?? RETIRED_LABELS[role] ?? role;
 }
 
 /** Roles switched off on core (decision 0031): nobody can be given them. */
 const HIDDEN_ROLES: Partial<Record<HiddenFeature, Role>> = {
   agent_role: "agent",
-  viewer_role: "viewer",
 };
 
 /** Only an owner may give (or take away) the owner role; same rule as the backend. Hidden

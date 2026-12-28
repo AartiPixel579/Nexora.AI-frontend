@@ -32,8 +32,8 @@ function Candidates() {
       <div>
         <h1 className="text-2xl font-semibold">Learned answers</h1>
         <p className="text-slate-600">
-          When agents solve a ticket, they can offer their answer to the chatbot. Check each one:
-          approved answers are added to{" "}
+          When handoff specialists solve a ticket, they can offer their answer to the chatbot. Check
+          each one: approved answers are added to{" "}
           <Link href="/knowledge" className="font-medium text-indigo-700 hover:underline">
             Knowledge
           </Link>{" "}

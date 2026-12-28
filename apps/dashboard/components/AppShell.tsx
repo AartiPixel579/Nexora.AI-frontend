@@ -26,7 +26,6 @@ const ICONS = {
   book: "M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6M8 11h6",
   spark: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z",
   chat: "M4 5h16v11H9l-5 4z",
-  form: "M6 3h9l5 5v13H6zM14 3v6h6M9 13h7M9 17h5",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
   team: "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5.5M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
@@ -44,7 +43,6 @@ export const GROUPS: NavGroup[] = [
     label: "Set up",
     links: [
       { href: "/knowledge", label: "Knowledge", icon: ICONS.book, needs: "viewSources" },
-      { href: "/forms", label: "Forms", icon: ICONS.form, needs: "viewForms" },
       {
         href: "/settings/branding",
         label: "Branding",

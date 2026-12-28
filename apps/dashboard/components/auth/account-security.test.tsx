@@ -205,14 +205,14 @@ describe("reset password with the link", () => {
 describe("profile", () => {
   it("shows who you are and saves your name", async () => {
     const backend = mockFetch({
-      ...sessionAs("viewer"),
-      "PATCH /api/core/v1/auth/me": () => json({ ...OWNER, role: "viewer", name: "Asha G" }),
+      ...sessionAs("agent"),
+      "PATCH /api/core/v1/auth/me": () => json({ ...OWNER, role: "agent", name: "Asha G" }),
     });
     const user = userEvent.setup();
     renderWithProviders(<ProfilePage />);
 
     expect(await screen.findByText("asha@acme.test")).toBeInTheDocument();
-    expect(screen.getByText("Viewer")).toBeInTheDocument();
+    expect(screen.getByText("Handoff specialist")).toBeInTheDocument(); // decision 0011
     const name = screen.getByLabelText("Name");
     await user.clear(name);
     await user.type(name, "Asha G");

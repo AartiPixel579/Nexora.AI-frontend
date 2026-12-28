@@ -153,7 +153,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText(/was approved. Processing starts now./)).toBeInTheDocument();
@@ -169,7 +169,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Reject" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Reject" })).toBeDisabled();
@@ -193,7 +193,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText(/This source changed in the meantime/)).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(row).toHaveTextContent("Queued");
     expect(screen.getByText("Processing… this list updates by itself.")).toBeInTheDocument();
 
@@ -273,7 +273,7 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Manual" });
+    const row = await screen.findByRole("row", { name: "Manual" });
     expect(row).toHaveTextContent("Partly ready");
     expect(row).toHaveTextContent("12 of 25 pages ready");
     const bar = within(row).getByRole("progressbar", { name: "Pages of Manual ready" });
@@ -317,7 +317,7 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Policy" });
+    const row = await screen.findByRole("row", { name: "Policy" });
     expect(row).toHaveTextContent("8 pieces");
     expect(row).not.toHaveTextContent(/pages? (ready|could not be read)/);
     expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
@@ -352,10 +352,10 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const doc = await screen.findByRole("listitem", { name: "FAQ" });
+    const doc = await screen.findByRole("row", { name: "FAQ" });
     expect(within(doc).getByRole("button", { name: "Upload new version" })).toBeEnabled();
     expect(doc).toHaveTextContent("1 of 10 pages ready");
-    const site = screen.getByRole("listitem", { name: "Shop" });
+    const site = screen.getByRole("row", { name: "Shop" });
     expect(within(site).getByRole("button", { name: "Read website again" })).toBeEnabled();
     expect(site).toHaveTextContent("5 of 40 pages ready");
   });
@@ -375,7 +375,7 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(row).toHaveTextContent("Why it failed: The website could not be reached.");
     expect(row).toHaveTextContent("the chatbot still answers from version 1");
   });
@@ -390,7 +390,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Read website again" }));
     await user.click(screen.getByRole("button", { name: "Read again" }));
 
@@ -422,7 +422,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    await screen.findByRole("listitem", { name: "FAQ" });
+    await screen.findByRole("row", { name: "FAQ" });
     await user.upload(
       screen.getByLabelText("New version of FAQ"),
       new File(["%PDF"], "faq.pdf", { type: PDF }),
@@ -451,33 +451,41 @@ describe("Knowledge page", () => {
     mockFetch({ ...sessionAs("knowledge_editor"), [LIST]: () => page([source()]) });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(within(row).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add source" })).toBeInTheDocument();
   });
 
-  it("is read-only for a viewer", async () => {
-    mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]) });
+  it("is not open to old viewer accounts (decision 0011)", async () => {
+    const backend = mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]) });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
-    // the only actions: look at it (Preview, History); the website address opens in a new tab
     expect(
-      within(row)
+      await screen.findByText("Your role has no access to knowledge sources."),
+    ).toBeInTheDocument();
+    expect(backend.calls(LIST)).toHaveLength(0);
+  });
+
+  it("puts Delete and the other actions in the row's menu (decision 0011)", async () => {
+    mockFetch({ ...sessionAs("owner"), [LIST]: () => page([source()]) });
+    renderWithProviders(<KnowledgePage />);
+
+    const row = await screen.findByRole("row", { name: "Help centre" });
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+    expect(within(row).getByText("Help centre")).toBeInTheDocument();
+    const menu = within(row).getByRole("group", { name: "Actions for Help centre" });
+    expect(
+      within(menu)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Preview", "History"]);
-    expect(within(row).getByRole("link", { name: "https://www.acme.com/help" })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
-    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
+    ).toEqual(["Preview", "History", "Edit", "Delete"]);
+    expect(within(row).getByLabelText("More actions for Help centre")).toBeInTheDocument();
   });
 
   it("opens the preview window from the list", async () => {
     mockFetch({
-      ...sessionAs("viewer"),
+      ...sessionAs("owner"),
       [LIST]: () => page([source()]),
       "GET /api/core/v1/knowledge-sources/s1/preview": () =>
         json({
@@ -495,7 +503,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Preview" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Help centre" });
@@ -524,7 +532,7 @@ describe("Knowledge page", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Opening hours" });
+    const row = await screen.findByRole("row", { name: "Opening hours" });
     expect(row).toHaveTextContent("Learned answer");
     expect(within(row).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(

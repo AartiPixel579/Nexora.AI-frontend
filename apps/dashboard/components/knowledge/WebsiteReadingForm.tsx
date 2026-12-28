@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Settings > Branding > Website reading (decision 0025): how deep and how many pages the
- * chatbot reads of a website source. Only the owner changes them (the backend refuses
- * others with 403); everyone else sees the values. A change applies to the next reading
+ * Knowledge > Settings > Website reading (decision 0025; moved out of Branding by 0011):
+ * how deep and how many pages the chatbot reads of a website source. Only the owner changes
+ * them (the backend refuses others with 403); everyone else sees the values. A change applies to the next reading
  * ("Read website again" on the Knowledge page).
  */
 import { useState, type FormEvent } from "react";

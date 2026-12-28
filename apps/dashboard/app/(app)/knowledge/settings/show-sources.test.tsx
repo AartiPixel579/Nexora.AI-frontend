@@ -1,12 +1,14 @@
-/** Settings > Branding > Sources in the chat: show_sources, off by default, owner only (0032). */
+/** Knowledge > Settings (moved out of Branding, decision 0011) > Sources in the chat: show_sources, off by default, owner only (0032). */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { SETTINGS, renderWithProviders, sessionAs } from "@/test/render";
 
-import BrandingSettingsPage from "./page";
+import KnowledgeSettingsPage from "./page";
+
+vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
 
 const CURRENT = "GET /api/core/v1/tenant/settings";
 const HISTORY = "GET /api/core/v1/tenant/settings/versions";
@@ -27,7 +29,7 @@ describe("Sources in the chat", () => {
       [PATCH]: () => json({ ...NOW, version: 4, show_sources: true }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await sourcesForm();
 
     const box = form.getByRole("checkbox", { name: "Show sources under answers" });
@@ -54,7 +56,7 @@ describe("Sources in the chat", () => {
       [PATCH]: () => json({ ...NOW, version: 4, show_sources: false }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await sourcesForm();
 
     const box = form.getByRole("checkbox", { name: "Show sources under answers" });
@@ -69,13 +71,13 @@ describe("Sources in the chat", () => {
     });
   });
 
-  it.each(["admin", "agent", "viewer"] as const)("shows a %s the choice only", async (role) => {
+  it.each(["admin", "knowledge_editor"] as const)("shows a %s the choice only", async (role) => {
     mockFetch({
       ...sessionAs(role),
       [CURRENT]: () => json({ ...NOW, show_sources: true }),
       [HISTORY]: noHistory,
     });
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await sourcesForm();
 
     await waitFor(() =>
@@ -95,7 +97,7 @@ describe("Sources in the chat", () => {
       [PATCH]: () => apiError(409, "conflict"),
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await sourcesForm();
 
     await user.click(form.getByRole("checkbox", { name: "Show sources under answers" }));

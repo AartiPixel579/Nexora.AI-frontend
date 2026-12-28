@@ -6,8 +6,10 @@
  * knowledge editors). Requests (delete, make an older version live, restore a deleted source)
  * wait for an owner or admin, who see the reason and approve or reject (decision 0027).
  * Deleted sources stay listed and can be restored for 30 days (decision 0034).
+ * Shown as a table (decision 0011, from the BRD): approve and reject stay on the row, the other
+ * actions (Delete too) are in each row's "More actions" menu.
  */
-import { useId, useRef, useState } from "react";
+import { Children, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
@@ -152,169 +154,207 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
   return (
     <div className="flex flex-col gap-3">
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-        {sources.map((source) => {
-          const editable = canEdit && source.type !== "learned_answer";
-          const busy = isRemoved(source);
-          const waiting = waitingRequest(source);
-          const requestLine = requestText(source);
-          return (
-            <li key={source.id} aria-label={source.name} className="flex flex-col gap-2 p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-medium">{source.name}</span>
-                <span className="text-xs text-slate-500">{TYPE_LABELS[source.type]}</span>
-                <StatusBadge status={source.status} />
-                <span className="ml-auto flex flex-wrap gap-2">
-                  {!busy ? (
-                    <Button variant="secondary" onClick={() => setPreviewing(source)}>
-                      Preview
-                    </Button>
-                  ) : null}
-                  {hasHistory(source) ? (
-                    <Button variant="secondary" onClick={() => setHistoryOf(source)}>
-                      History
-                    </Button>
-                  ) : null}
-                  {canReview && source.status === "pending" ? (
-                    <>
-                      <Button
-                        onClick={() =>
-                          void act(
-                            () => approve.mutateAsync(source.id),
-                            `"${source.name}" was approved. Processing starts now.`,
+      <div className="overflow-x-auto rounded-2xl border border-nx-line bg-white dark:border-nx-line-dark dark:bg-nx-card-dark">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="bg-nx-page text-xs font-semibold tracking-wide text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
+            <tr>
+              <th scope="col" className="px-4 py-3">
+                Name
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Type
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Status
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Pieces
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Version
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-nx-line dark:divide-nx-line-dark">
+            {sources.map((source) => {
+              const editable = canEdit && source.type !== "learned_answer";
+              const busy = isRemoved(source);
+              const waiting = waitingRequest(source);
+              const requestLine = requestText(source);
+              return (
+                <tr key={source.id} aria-label={source.name} className="align-top">
+                  <td className="px-4 py-3">
+                    <div className="flex max-w-[28rem] flex-col gap-1.5">
+                      <span className="font-semibold text-nx-ink dark:text-white">
+                        {source.name}
+                      </span>
+                      <span className="text-xs break-all text-nx-muted dark:text-[#9fc0c8]">
+                        {source.url ? (
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-nx-teal underline dark:text-nx-cyan"
+                          >
+                            {source.url}
+                          </a>
+                        ) : (
+                          [source.file_name, formatBytes(source.size_bytes)]
+                            .filter(Boolean)
+                            .join(" · ")
+                        )}
+                      </span>
+                      <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                        {sourceAcknowledgement(source)}
+                      </span>
+                      {restoreText(source) ? (
+                        <p className="text-sm text-slate-700 dark:text-[#cfe0e5]">
+                          {restoreText(source)}
+                        </p>
+                      ) : null}
+                      <PageProgress source={source} />
+                      {source.status === "failed" && source.status_detail ? (
+                        <p className="text-sm text-red-700">
+                          Why it failed: {source.status_detail}
+                        </p>
+                      ) : null}
+                      {source.status === "rejected" && source.rejected_reason ? (
+                        <p className="text-sm text-slate-700 dark:text-[#cfe0e5]">
+                          Rejected because: {source.rejected_reason}
+                        </p>
+                      ) : null}
+                      {requestLine ? (
+                        <div
+                          className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm ${
+                            waiting ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <p className="min-w-0 flex-1">{requestLine}</p>
+                          {waiting && canReview ? (
+                            <>
+                              <Button
+                                onClick={() =>
+                                  void act(
+                                    () =>
+                                      approveRequest.mutateAsync({
+                                        id: source.id,
+                                        requestId: waiting.id,
+                                      }),
+                                    (saved) => approvedText(saved, waiting.kind, waiting.version),
+                                  )
+                                }
+                                disabled={approveRequest.isPending}
+                              >
+                                Approve request
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                onClick={() =>
+                                  setPending({
+                                    action: "rejectRequest",
+                                    source,
+                                    requestId: waiting.id,
+                                  })
+                                }
+                              >
+                                Reject request
+                              </Button>
+                            </>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {editing === source.id ? (
+                        <EditSourceForm source={source} onDone={() => setEditing(null)} />
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-nx-muted dark:text-[#9fc0c8]">
+                    {TYPE_LABELS[source.type]}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <StatusBadge status={source.status} />
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-nx-ink tabular-nums dark:text-white">
+                    {source.chunk_count !== null ? `${source.chunk_count} pieces` : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    Version {source.version}
+                    {source.active_version !== null && source.active_version !== source.version
+                      ? ` (the chatbot still answers from version ${source.active_version} until this one is ready)`
+                      : ""}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      {canReview && source.status === "pending" ? (
+                        <>
+                          <Button
+                            onClick={() =>
+                              void act(
+                                () => approve.mutateAsync(source.id),
+                                `"${source.name}" was approved. Processing starts now.`,
+                              )
+                            }
+                            disabled={approve.isPending}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setPending({ action: "reject", source })}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      ) : null}
+                      <RowMenu name={source.name}>
+                        {!busy ? (
+                          <MenuItem onClick={() => setPreviewing(source)}>Preview</MenuItem>
+                        ) : null}
+                        {hasHistory(source) ? (
+                          <MenuItem onClick={() => setHistoryOf(source)}>History</MenuItem>
+                        ) : null}
+                        {editable && !busy ? (
+                          <MenuItem
+                            onClick={() => setEditing(editing === source.id ? null : source.id)}
+                          >
+                            Edit
+                          </MenuItem>
+                        ) : null}
+                        {editable && canHaveNewVersion(source) ? (
+                          source.type === "file" ? (
+                            <NewFileVersion
+                              source={source}
+                              onDone={(text) => setMessage({ kind: "success", text })}
+                              onError={(text) => setMessage({ kind: "error", text })}
+                            />
+                          ) : (
+                            <MenuItem onClick={() => setPending({ action: "recrawl", source })}>
+                              Read website again
+                            </MenuItem>
                           )
-                        }
-                        disabled={approve.isPending}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setPending({ action: "reject", source })}
-                      >
-                        Reject
-                      </Button>
-                    </>
-                  ) : null}
-                  {editable && !busy ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() => setEditing(editing === source.id ? null : source.id)}
-                    >
-                      Edit
-                    </Button>
-                  ) : null}
-                  {editable && canHaveNewVersion(source) ? (
-                    source.type === "file" ? (
-                      <NewFileVersion
-                        source={source}
-                        onDone={(text) => setMessage({ kind: "success", text })}
-                        onError={(text) => setMessage({ kind: "error", text })}
-                      />
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        onClick={() => setPending({ action: "recrawl", source })}
-                      >
-                        Read website again
-                      </Button>
-                    )
-                  ) : null}
-                  {canEdit && !busy && !waiting ? (
-                    <Button
-                      variant="danger"
-                      onClick={() => setPending({ action: "delete", source })}
-                    >
-                      Delete
-                    </Button>
-                  ) : null}
-                  {canEdit && canRestore(source) ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() => setPending({ action: "undelete", source })}
-                    >
-                      Restore
-                    </Button>
-                  ) : null}
-                </span>
-              </div>
-
-              <p className="text-xs break-all text-slate-600">
-                {source.url ? (
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-indigo-700 underline"
-                  >
-                    {source.url}
-                  </a>
-                ) : (
-                  [source.file_name, formatBytes(source.size_bytes)].filter(Boolean).join(" · ")
-                )}
-              </p>
-              <p className="text-xs text-slate-600">
-                Version {source.version}
-                {source.active_version !== null && source.active_version !== source.version
-                  ? ` (the chatbot still answers from version ${source.active_version} until this one is ready)`
-                  : ""}
-                {source.chunk_count !== null ? ` · ${source.chunk_count} pieces` : ""}
-              </p>
-              <p className="text-xs text-slate-600">{sourceAcknowledgement(source)}</p>
-              {restoreText(source) ? (
-                <p className="text-sm text-slate-700">{restoreText(source)}</p>
-              ) : null}
-              <PageProgress source={source} />
-              {source.status === "failed" && source.status_detail ? (
-                <p className="text-sm text-red-700">Why it failed: {source.status_detail}</p>
-              ) : null}
-              {source.status === "rejected" && source.rejected_reason ? (
-                <p className="text-sm text-slate-700">Rejected because: {source.rejected_reason}</p>
-              ) : null}
-              {requestLine ? (
-                <div
-                  className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm ${
-                    waiting ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-700"
-                  }`}
-                >
-                  <p className="min-w-0 flex-1">{requestLine}</p>
-                  {waiting && canReview ? (
-                    <>
-                      <Button
-                        onClick={() =>
-                          void act(
-                            () =>
-                              approveRequest.mutateAsync({
-                                id: source.id,
-                                requestId: waiting.id,
-                              }),
-                            (saved) => approvedText(saved, waiting.kind, waiting.version),
-                          )
-                        }
-                        disabled={approveRequest.isPending}
-                      >
-                        Approve request
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setPending({ action: "rejectRequest", source, requestId: waiting.id })
-                        }
-                      >
-                        Reject request
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {editing === source.id ? (
-                <EditSourceForm source={source} onDone={() => setEditing(null)} />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+                        ) : null}
+                        {canEdit && canRestore(source) ? (
+                          <MenuItem onClick={() => setPending({ action: "undelete", source })}>
+                            Restore
+                          </MenuItem>
+                        ) : null}
+                        {canEdit && !busy && !waiting ? (
+                          <MenuItem danger onClick={() => setPending({ action: "delete", source })}>
+                            Delete
+                          </MenuItem>
+                        ) : null}
+                      </RowMenu>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {previewing ? (
         <SourcePreview source={previewing} onClose={() => setPreviewing(null)} />
@@ -484,13 +524,9 @@ function NewFileVersion({
           event.target.value = "";
         }}
       />
-      <Button
-        variant="secondary"
-        disabled={newVersion.isPending}
-        onClick={() => input.current?.click()}
-      >
+      <MenuItem disabled={newVersion.isPending} onClick={() => input.current?.click()}>
         {newVersion.isPending ? "Uploading…" : "Upload new version"}
-      </Button>
+      </MenuItem>
     </>
   );
 }
@@ -544,5 +580,58 @@ function EditSourceForm({ source, onDone }: { source: KnowledgeSource; onDone: (
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * A row's "More actions" menu (decision 0011). A native <details>, so it works with the
+ * keyboard; it closes after a choice or when focus leaves it.
+ */
+function RowMenu({ name, children }: { name: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  if (Children.toArray(children).length === 0) return null;
+  const close = () => menu.current?.removeAttribute("open");
+  return (
+    <details
+      ref={menu}
+      className="relative"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("[data-menu-item]")) close();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close();
+      }}
+    >
+      <summary
+        aria-label={`More actions for ${name}`}
+        className="flex min-h-10 cursor-pointer list-none items-center rounded-[10px] border border-nx-field px-3 text-nx-ink hover:bg-nx-page dark:border-[#2a4b55] dark:text-[#e6f0f3] dark:hover:bg-white/6 [&::-webkit-details-marker]:hidden"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </summary>
+      <div
+        role="group"
+        aria-label={`Actions for ${name}`}
+        className="absolute right-0 z-20 mt-1 flex min-w-48 flex-col rounded-xl border border-nx-line bg-white py-1 shadow-lg dark:border-nx-line-dark dark:bg-nx-card-dark"
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function MenuItem({ danger = false, ...props }: ComponentProps<"button"> & { danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-menu-item
+      className={`px-4 py-2 text-left text-sm font-medium hover:bg-nx-page disabled:opacity-50 dark:hover:bg-white/6 ${
+        danger ? "text-[#b3261e] dark:text-rose-300" : "text-nx-ink dark:text-[#e6f0f3]"
+      }`}
+      {...props}
+    />
   );
 }

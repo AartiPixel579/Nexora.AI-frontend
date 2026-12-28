@@ -205,7 +205,7 @@ describe("Analytics page", () => {
     expect(screen.queryByRole("group", { name: "Messages" })).not.toBeInTheDocument();
   });
 
-  it.each(["admin", "viewer"] as const)("is open to a %s", async (role) => {
+  it.each(["admin"] as const)("is open to a %s", async (role) => {
     mockFetch({
       ...sessionAs(role),
       [USAGE]: () => json(usage({ limit: 5000, used: 10 })),

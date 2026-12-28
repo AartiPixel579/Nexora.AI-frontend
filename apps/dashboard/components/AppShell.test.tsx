@@ -31,7 +31,6 @@ describe("AppShell", () => {
       [
         "Home",
         "Knowledge",
-        "Forms",
         "Branding",
         "Install",
         "Conversations",
@@ -41,9 +40,11 @@ describe("AppShell", () => {
       ],
     ],
     // no Branding for knowledge editors (2026-12-24)
-    ["knowledge_editor", ["Home", "Knowledge", "Forms", "Learned answers"]],
-    ["viewer", ["Home", "Knowledge", "Forms", "Branding", "Analytics"]],
-    ["agent", ["Home", "Forms", "Branding", "Conversations"]],
+    ["knowledge_editor", ["Home", "Knowledge", "Learned answers"]],
+    // handoff specialist (decision 0011)
+    ["agent", ["Home", "Branding", "Conversations"]],
+    // no longer a dashboard role (decision 0011)
+    ["viewer", ["Home"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {
     mockFetch(sessionAs(role));
     renderWithProviders(<AppShell>page</AppShell>);
@@ -51,7 +52,7 @@ describe("AppShell", () => {
     expect(await menuLinks()).toEqual(links);
   });
 
-  it("hides Forms and Learned answers when they are switched off (decision 0031)", async () => {
+  it("hides Learned answers when it is switched off (decision 0031)", async () => {
     mockFetch(sessionAs("owner", ["forms", "learned_answers", "human_handoff"]));
     renderWithProviders(<AppShell>page</AppShell>);
 
@@ -67,7 +68,7 @@ describe("AppShell", () => {
   });
 
   it("groups the menu as in the mockup and leaves out empty groups (decision 0010)", async () => {
-    mockFetch(sessionAs("knowledge_editor", ["forms"]));
+    mockFetch(sessionAs("knowledge_editor"));
     renderWithProviders(<AppShell>page</AppShell>);
 
     await menuLinks();

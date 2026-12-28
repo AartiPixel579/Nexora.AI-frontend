@@ -1,12 +1,13 @@
 "use client";
 
-/** Settings > Branding (F02): change the branding and languages at any time. */
+/**
+ * Settings > Branding (F02): how the assistant looks on the company's website. Website reading
+ * and sources in the chat moved to Knowledge > Settings (decision 0011, from the BRD).
+ */
 
 import { BrandingForm, LANGUAGES_SHOWN } from "@/components/branding/BrandingForm";
 import { BrandingHistory } from "@/components/branding/BrandingHistory";
-import { ShowSourcesForm } from "@/components/branding/ShowSourcesForm";
-import { WebsiteReadingForm } from "@/components/branding/WebsiteReadingForm";
-import { Card, FormMessage, Spinner } from "@/components/ui";
+import { Card, FormMessage, PageHeader, Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { useTenantSettings } from "@/lib/settings";
 import { usePermissions } from "@/lib/roles";
@@ -24,7 +25,6 @@ export default function BrandingSettingsPage() {
 function BrandingSettings() {
   const settings = useTenantSettings();
   const canEdit = useCanEditSettings();
-  const can = usePermissions();
   const [savedVersion, setSavedVersion] = useFlash<number>();
   const [restored, setRestored] = useFlash<string>();
 
@@ -34,15 +34,14 @@ function BrandingSettings() {
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold">Branding</h1>
-        <p className="text-slate-600">
-          How your chatbot looks{LANGUAGES_SHOWN ? " and which languages it speaks" : ""}. Every
-          save is kept as a version.
-        </p>
-      </div>
+      <PageHeader
+        title="Branding"
+        description={`How your assistant looks on your website${
+          LANGUAGES_SHOWN ? " and which languages it speaks" : ""
+        }. Every save is kept as a version you can go back to.`}
+      />
       {savedVersion === settings.data.version ? (
-        <FormMessage kind="success">Saved (version {savedVersion}).</FormMessage>
+        <FormMessage kind="success">Published (version {savedVersion}).</FormMessage>
       ) : null}
       {restored ? <FormMessage kind="success">{restored}</FormMessage> : null}
       <Card>
@@ -51,24 +50,7 @@ function BrandingSettings() {
           settings={settings.data}
           canEdit={canEdit}
           sections={LANGUAGES_SHOWN ? ["branding", "languages"] : ["branding"]}
-          onSaved={(saved) => setSavedVersion(saved.version)}
-          onReload={() => void settings.refetch()}
-        />
-      </Card>
-      <Card>
-        <WebsiteReadingForm
-          key={`reading-${settings.data.version}`}
-          settings={settings.data}
-          canEdit={can("editWebsiteReading")}
-          onSaved={(saved) => setSavedVersion(saved.version)}
-          onReload={() => void settings.refetch()}
-        />
-      </Card>
-      <Card>
-        <ShowSourcesForm
-          key={`sources-${settings.data.version}`}
-          settings={settings.data}
-          canEdit={can("editShowSources")}
+          submitLabel="Save and publish"
           onSaved={(saved) => setSavedVersion(saved.version)}
           onReload={() => void settings.refetch()}
         />

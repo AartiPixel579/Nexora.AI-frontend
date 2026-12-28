@@ -142,12 +142,34 @@ describe("Branding history", () => {
     expect(backend.calls(HISTORY)).toHaveLength(0);
   });
 
-  it.each(["agent", "viewer"] as const)("a %s does not see the history", async (role) => {
-    const backend = mockFetch({ ...sessionAs(role), [CURRENT]: () => json(NOW) });
+  it("a handoff specialist does not see the history", async () => {
+    const backend = mockFetch({ ...sessionAs("agent"), [CURRENT]: () => json(NOW) });
     renderWithProviders(<BrandingSettingsPage />);
 
-    expect(await screen.findByText("Branding")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Branding" })).toBeInTheDocument();
     expect(screen.queryByText("History")).not.toBeInTheDocument();
     expect(backend.calls(HISTORY)).toHaveLength(0);
+  });
+
+  it("has no knowledge settings any more: they are in Knowledge > Settings (0011)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [CURRENT]: () => json(NOW),
+      [HISTORY]: () => page(VERSIONS),
+    });
+    renderWithProviders(<BrandingSettingsPage />);
+
+    expect(await screen.findByRole("group", { name: /^Greeting/ })).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Website reading" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Sources in the chat" })).toBeNull();
+  });
+
+  it("an old viewer account sees no Branding (decision 0011)", async () => {
+    mockFetch({ ...sessionAs("viewer"), [CURRENT]: () => json(NOW) });
+    renderWithProviders(<BrandingSettingsPage />);
+
+    expect(
+      await screen.findByText("Branding is managed by the owner and admins."),
+    ).toBeInTheDocument();
   });
 });

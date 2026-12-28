@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Settings > Branding > Sources in the chat (decision 0032): whether visitors see, under each
- * answer in the chat widget, where it came from (title, page, and a link for website pages
- * and files). Off by default. Only the owner changes it (the backend refuses others with 403);
+ * Knowledge > Settings > Sources in the chat (decision 0032; moved out of Branding by 0011):
+ * whether visitors see, under each answer in the chat widget, where it came from (title,
+ * page, and a link for website pages and files). Off by default. Only the owner changes it (the backend refuses others with 403);
  * everyone else sees the choice. The dashboard's conversation history and secret API keys
  * always get the sources, whatever is chosen here.
  */
