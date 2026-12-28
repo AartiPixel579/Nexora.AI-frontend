@@ -64,9 +64,11 @@ export type ConversationFilter = {
   view: ConversationView;
   fromDate: string;
   toDate: string;
+  /** Words in a question or answer (backend decision 0038); "" = no search */
+  search: string;
 };
 
-export const NO_FILTER: ConversationFilter = { view: "all", fromDate: "", toDate: "" };
+export const NO_FILTER: ConversationFilter = { view: "all", fromDate: "", toDate: "", search: "" };
 
 /**
  * The API's query: "from" is the start of the first day and "to" the start of the day after
@@ -80,7 +82,9 @@ export function toQuery(filter: ConversationFilter, page: number) {
     unanswered?: boolean;
     from?: string;
     to?: string;
+    search?: string;
   } = { page, page_size: PAGE_SIZE };
+  if (filter.search.trim()) query.search = filter.search.trim();
   if (filter.view === "unanswered") query.unanswered = true;
   else if (filter.view !== "all") query.status = filter.view;
   if (filter.fromDate) query.from = startOfDay(filter.fromDate).toISOString();

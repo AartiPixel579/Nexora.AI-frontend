@@ -42,7 +42,7 @@ describe("Available switch", () => {
   it("checks in at once and every 30 seconds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const backend = mockFetch({
-      ...sessionAs("owner"),
+      ...sessionAs("agent"),
       [BEAT]: () => new Response(null, { status: 204 }),
     });
     renderWithProviders(<AvailableSwitch />);
@@ -55,7 +55,8 @@ describe("Available switch", () => {
     await waitFor(() => expect(backend.calls(BEAT)).toHaveLength(2));
   });
 
-  it.each(["admin", "knowledge_editor"] as const)("is not shown to a %s", async (role) => {
+  // Owners: not shown (Aarti, 2026-12-28: "unnecessary for now")
+  it.each(["owner", "admin", "knowledge_editor"] as const)("is not shown to a %s", async (role) => {
     const backend = mockFetch(sessionAs(role));
     renderWithProviders(<AvailableSwitch />);
 

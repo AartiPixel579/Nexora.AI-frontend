@@ -4,10 +4,10 @@ import { daysUntil, formatNumber, planLabel, usageLevel, type UsageLevel } from 
 import { formatDate } from "@/lib/format";
 
 const BAR_LOOKS: Record<UsageLevel, string> = {
-  unlimited: "accent-indigo-600",
-  ok: "accent-indigo-600",
-  warning: "accent-amber-500",
-  full: "accent-red-600",
+  unlimited: "bg-nx-teal dark:bg-nx-cyan",
+  ok: "bg-nx-teal dark:bg-nx-cyan",
+  warning: "bg-amber-500",
+  full: "bg-red-600",
 };
 
 export function UsageMeter({ usage, now }: { usage: Usage; now: Date }) {
@@ -16,16 +16,17 @@ export function UsageMeter({ usage, now }: { usage: Usage; now: Date }) {
   const resets = `${formatDate(usage.period_end)} (in ${daysUntil(usage.period_end, now)} days)`;
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-slate-600">
-        Plan: <strong className="text-slate-900">{planLabel(usage.plan)}</strong> · Resets {resets}
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
+        <strong className="text-nx-ink dark:text-white">{planLabel(usage.plan)}</strong> · resets{" "}
+        {resets}
       </p>
 
       {messages ? <MessagesBar used={messages.used} limit={messages.limit} /> : null}
 
       {tokens ? (
-        <p className="text-sm text-slate-700">
-          AI tokens used this month: <strong>{formatNumber(tokens.used)}</strong>
+        <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+          AI tokens this month: {formatNumber(tokens.used)}
         </p>
       ) : null}
     </div>
@@ -46,13 +47,20 @@ function MessagesBar({ used, limit }: { used: number; limit: number | null }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-3">
-        <progress
+        <div
+          role="progressbar"
           aria-label="Messages used this month"
-          value={Math.min(used, limit)}
-          max={limit}
-          className={`h-3 w-64 overflow-hidden rounded-full ${BAR_LOOKS[level]}`}
-        />
-        <span className="text-sm text-slate-700">
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-valuenow={Math.min(used, limit)}
+          className="h-2.5 w-full max-w-xl overflow-hidden rounded-full bg-[#e6eef1] dark:bg-nx-line-dark"
+        >
+          <div
+            className={`h-2.5 rounded-full ${BAR_LOOKS[level]}`}
+            style={{ width: `${Math.min(used / limit, 1) * 100}%` }}
+          />
+        </div>
+        <span className="text-sm whitespace-nowrap text-nx-ink dark:text-white">
           <strong>{formatNumber(used)}</strong> of {formatNumber(limit)} messages
         </span>
       </div>

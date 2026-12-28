@@ -1,16 +1,22 @@
 "use client";
 
-/** Analytics (F11, backend B31): plan usage, totals for a period, unanswered questions. */
+/**
+ * Analytics (F11, backend B31), as in the redesign mockup: the period at the top right, six
+ * totals in one row, conversations by day (backend 0038), the unanswered questions, and the
+ * plan at the bottom.
+ */
 import { useId, useState } from "react";
 
+import { DailyChart } from "@/components/analytics/DailyChart";
 import { SummaryTiles } from "@/components/analytics/SummaryTiles";
 import { UnansweredList } from "@/components/analytics/UnansweredList";
 import { UsageMeter } from "@/components/analytics/UsageMeter";
 import { Pagination } from "@/components/Pagination";
-import { Card, FormMessage, Spinner } from "@/components/ui";
+import { Card, FormMessage, PageHeader, Spinner } from "@/components/ui";
 import {
   PERIODS,
   periodRange,
+  useDaily,
   useSummary,
   useUnansweredQuestions,
   useUsage,
@@ -30,6 +36,7 @@ export default function AnalyticsPage() {
 }
 
 function Analytics() {
+  const can = usePermissions();
   const periodId = useId();
   const [name, setName] = useState<PeriodName>("this_month");
   // The range is fixed when chosen (not recomputed each render), so the queries stay the same
@@ -38,6 +45,7 @@ function Analytics() {
   const usage = useUsage();
   const summary = useSummary(period);
   const unanswered = useUnansweredQuestions(period, page);
+  const daily = useDaily(period);
 
   function choose(next: PeriodName) {
     setName(next);
@@ -47,36 +55,29 @@ function Analytics() {
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold">Analytics</h1>
-        <p className="text-slate-600">
-          How your chatbot is used, and the questions it could not answer yet.
-        </p>
-      </div>
-
-      <Card title="Plan usage this month">
-        {usage.isPending ? <Spinner /> : null}
-        {usage.isError ? <FormMessage kind="error">{errorMessage(usage.error)}</FormMessage> : null}
-        {usage.data ? <UsageMeter usage={usage.data} now={new Date()} /> : null}
-      </Card>
-
-      <div className="flex items-center gap-2 text-sm">
-        <label htmlFor={periodId} className="font-medium text-slate-700">
-          Period
-        </label>
-        <select
-          id={periodId}
-          value={name}
-          onChange={(event) => choose(event.target.value as PeriodName)}
-          className="rounded-md border border-slate-300 px-3 py-2"
-        >
-          {(Object.keys(PERIODS) as PeriodName[]).map((value) => (
-            <option key={value} value={value}>
-              {PERIODS[value]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <PageHeader
+        title="Analytics"
+        description="How your chatbot is used, and what it couldn't answer yet."
+        actions={
+          <div className="flex items-center gap-2 text-sm">
+            <label htmlFor={periodId} className="font-semibold">
+              Period
+            </label>
+            <select
+              id={periodId}
+              value={name}
+              onChange={(event) => choose(event.target.value as PeriodName)}
+              className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
+            >
+              {(Object.keys(PERIODS) as PeriodName[]).map((value) => (
+                <option key={value} value={value}>
+                  {PERIODS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {summary.isPending ? <Spinner /> : null}
       {summary.isError ? (
@@ -84,14 +85,24 @@ function Analytics() {
       ) : null}
       {summary.data ? <SummaryTiles summary={summary.data} /> : null}
 
+      <Card title="Conversations by day">
+        {daily.isPending ? <Spinner /> : null}
+        {daily.isError ? <FormMessage kind="error">{errorMessage(daily.error)}</FormMessage> : null}
+        {daily.data ? <DailyChart days={daily.data.items} /> : null}
+      </Card>
+
       <Card title="Unanswered questions">
         {unanswered.isPending ? <Spinner /> : null}
         {unanswered.isError ? (
           <FormMessage kind="error">{errorMessage(unanswered.error)}</FormMessage>
         ) : null}
         {unanswered.data ? (
-          <div className="flex flex-col gap-3">
-            <UnansweredList questions={unanswered.data.items} />
+          <div className="flex flex-col gap-2">
+            <UnansweredList
+              questions={unanswered.data.items}
+              canAdd={can("editSources")}
+              canWrite={can("writeAnswers")}
+            />
             <Pagination
               page={page}
               pageSize={PAGE_SIZE}
@@ -100,6 +111,12 @@ function Analytics() {
             />
           </div>
         ) : null}
+      </Card>
+
+      <Card title="Plan">
+        {usage.isPending ? <Spinner /> : null}
+        {usage.isError ? <FormMessage kind="error">{errorMessage(usage.error)}</FormMessage> : null}
+        {usage.data ? <UsageMeter usage={usage.data} now={new Date()} /> : null}
       </Card>
     </>
   );

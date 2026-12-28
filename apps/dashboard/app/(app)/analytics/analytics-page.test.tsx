@@ -11,6 +11,12 @@ import AnalyticsPage from "./page";
 const USAGE = "GET /api/core/v1/usage";
 const SUMMARY = "GET /api/core/v1/analytics/summary";
 const UNANSWERED = "GET /api/core/v1/analytics/unanswered-questions";
+const DAILY = "GET /api/core/v1/analytics/daily";
+const DAYS = [
+  { date: "2026-12-01", conversations: 2, messages: 5, unanswered_questions: 1 },
+  { date: "2026-12-02", conversations: 0, messages: 0, unanswered_questions: 0 },
+  { date: "2026-12-03", conversations: 4, messages: 9, unanswered_questions: 0 },
+];
 
 function usage(messages: { limit: number | null; used: number }, plan = "starter") {
   return {
@@ -35,6 +41,7 @@ const SUMMARY_DATA = {
   avg_response_time_ms: 1840,
   unanswered_questions: 37,
   escalations: 12,
+  answer_rate: 0.988,
 };
 
 const questions = (items: unknown[], total = items.length) =>
@@ -45,6 +52,7 @@ function backendWith(overrides: Record<string, () => Response> = {}) {
     ...sessionAs("owner"),
     [USAGE]: () => json(usage({ limit: 5000, used: 3210 })),
     [SUMMARY]: () => json(SUMMARY_DATA),
+    [DAILY]: () => json({ timezone: "UTC", items: DAYS }),
     [UNANSWERED]: () =>
       questions([
         { question: "Do you deliver to Pune?", count: 9, last_asked_at: "2026-12-15T08:00:00Z" },
@@ -69,10 +77,26 @@ describe("Analytics page", () => {
     await screen.findByRole("group", { name: "Messages" });
     expect(tile("Messages")).toHaveTextContent("3,210");
     expect(tile("Conversations")).toHaveTextContent("845");
-    expect(tile("AI tokens")).toHaveTextContent("1,234,567");
-    expect(tile("Average answer time")).toHaveTextContent("1.8 s");
-    expect(tile("Unanswered questions")).toHaveTextContent("37");
+    expect(tile("Avg. answer time")).toHaveTextContent("1.8 s");
+    expect(tile("Unanswered")).toHaveTextContent("37");
     expect(tile("Handed to a person")).toHaveTextContent("12");
+    // decision 0038
+    expect(tile("Answer rate")).toHaveTextContent("99%");
+    expect(tile("Answer rate")).toHaveTextContent("answered ÷ asked");
+  });
+
+  it("draws conversations by day, in the browser's time zone, with a table for screen readers", async () => {
+    const backend = backendWith();
+    renderWithProviders(<AnalyticsPage />);
+
+    const table = await screen.findByRole("table", { name: "Conversations by day" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(4); // header + 3 days
+    expect(rows[3]).toHaveTextContent("4");
+    expect(screen.getByText(/Highest: 4 conversations/)).toBeInTheDocument();
+    const sent = new URL(backend.calls(DAILY)[0].url).searchParams;
+    expect(sent.get("tz")).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(sent.get("from")).toMatch(/^\d{4}-\d{2}-01T00:00:00\.000Z$/);
   });
 
   it("shows the plan's message limit for this month as a bar", async () => {
@@ -80,11 +104,11 @@ describe("Analytics page", () => {
     renderWithProviders(<AnalyticsPage />);
 
     const bar = await screen.findByRole("progressbar", { name: "Messages used this month" });
-    expect(bar).toHaveAttribute("value", "3210");
-    expect(bar).toHaveAttribute("max", "5000");
+    expect(bar).toHaveAttribute("aria-valuenow", "3210");
+    expect(bar).toHaveAttribute("aria-valuemax", "5000");
     expect(screen.getByText(/of 5,000 messages/)).toBeInTheDocument();
-    expect(screen.getByText(/Plan:/)).toHaveTextContent("Plan: Starter");
-    expect(screen.getByText(/AI tokens used this month/)).toHaveTextContent("1,234,567");
+    expect(screen.getByText("Starter")).toBeInTheDocument();
+    expect(screen.getByText(/AI tokens this month/)).toHaveTextContent("1,234,567");
     expect(screen.queryByText(/Over 80%/)).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -102,7 +126,7 @@ describe("Analytics page", () => {
     renderWithProviders(<AnalyticsPage />);
 
     const bar = await screen.findByRole("progressbar", { name: "Messages used this month" });
-    expect(bar).toHaveAttribute("value", "500");
+    expect(bar).toHaveAttribute("aria-valuenow", "500");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The limit is reached: the chatbot does not answer new messages",
     );
@@ -152,8 +176,17 @@ describe("Analytics page", () => {
       "Can I pay cash?",
       "Is there a student discount?",
     ]);
-    expect(within(rows[0]).getByText("Asked 9 times")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("Asked 1 time")).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent(/9× ·/);
+    expect(rows[2]).toHaveTextContent(/1× ·/);
+    // what to do about it (mockup): add knowledge or write an answer (backend 0037)
+    expect(within(rows[0]).getByRole("link", { name: "Add knowledge" })).toHaveAttribute(
+      "href",
+      "/knowledge",
+    );
+    expect(within(rows[0]).getByRole("link", { name: "Write an answer" })).toHaveAttribute(
+      "href",
+      "/learned-answers?tab=unanswered",
+    );
   });
 
   it("pages through many unanswered questions", async () => {
@@ -185,13 +218,15 @@ describe("Analytics page", () => {
           avg_response_time_ms: null,
           unanswered_questions: 0,
           escalations: 0,
+          answer_rate: null,
         }),
       [UNANSWERED]: () => questions([]),
     });
     renderWithProviders(<AnalyticsPage />);
 
     expect(await screen.findByText(/No unanswered questions in this period/)).toBeVisible();
-    expect(tile("Average answer time")).toHaveTextContent("—");
+    expect(tile("Avg. answer time")).toHaveTextContent("—");
+    expect(tile("Answer rate")).toHaveTextContent("—");
     expect(tile("Messages")).toHaveTextContent("0");
   });
 
@@ -200,7 +235,7 @@ describe("Analytics page", () => {
     renderWithProviders(<AnalyticsPage />);
 
     expect(
-      await screen.findByText("The server is not reachable right now. Try again soon."),
+      (await screen.findAllByText("The server is not reachable right now. Try again soon."))[0],
     ).toBeVisible();
     expect(screen.queryByRole("group", { name: "Messages" })).not.toBeInTheDocument();
   });
@@ -210,6 +245,7 @@ describe("Analytics page", () => {
       ...sessionAs(role),
       [USAGE]: () => json(usage({ limit: 5000, used: 10 })),
       [SUMMARY]: () => json(SUMMARY_DATA),
+      [DAILY]: () => json({ timezone: "UTC", items: DAYS }),
       [UNANSWERED]: () => questions([]),
     });
     renderWithProviders(<AnalyticsPage />);

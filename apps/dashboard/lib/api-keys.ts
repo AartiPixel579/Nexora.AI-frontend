@@ -3,7 +3,7 @@
 /** API keys for client companies (F03, backend B11): list, create, edit, rotate, revoke. */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { PAGE_SIZE, api, type ApiKeyType } from "./api";
+import { PAGE_SIZE, api, type ApiKey, type ApiKeyType } from "./api";
 import { unwrap } from "./errors";
 
 export const API_KEYS_KEY = ["api-keys"] as const;
@@ -93,4 +93,22 @@ export function toHost(input: string): string | null {
   const host =
     /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
   return host.test(value) ? value : null;
+}
+
+/**
+ * Where the chat is installed (home page and Install, mockup): the websites of the active
+ * website (publishable) keys and when one of them was last used by the widget.
+ */
+export function websiteState(keys: readonly ApiKey[]): {
+  live: boolean;
+  domains: string[];
+  lastUsedAt: string | null;
+} {
+  const website = keys.filter((key) => key.type === "publishable" && !key.revoked_at);
+  const domains = [...new Set(website.flatMap((key) => key.allowed_domains ?? []))];
+  const used = website
+    .map((key) => key.last_used_at)
+    .filter((when): when is string => Boolean(when))
+    .sort();
+  return { live: website.length > 0, domains, lastUsedAt: used.at(-1) ?? null };
 }

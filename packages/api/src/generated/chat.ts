@@ -674,6 +674,8 @@ export interface operations {
                 from?: string;
                 /** @description Only conversations with a message before this time. */
                 to?: string;
+                /** @description Words in a question or answer, any case (decision 0038). Searched in the stored text, where personal details are already masked, so they never match. */
+                search?: string;
                 channel?: "widget" | "api";
                 /** @description true = only conversations with an answer the assistant could not give (decision 0037). */
                 unanswered?: boolean;

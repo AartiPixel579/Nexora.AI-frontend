@@ -9,13 +9,13 @@
  * never see the sources. Personal details are shown masked.
  */
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { WriteAnswerForm } from "@/components/candidates/WriteAnswerForm";
 import { ConversationList } from "@/components/conversations/ConversationList";
 import { MessageThread } from "@/components/conversations/MessageThread";
 import { Pagination } from "@/components/Pagination";
-import { Button, FormMessage, PageHeader, Spinner } from "@/components/ui";
+import { Button, FormMessage, PageHeader, SearchField, Spinner } from "@/components/ui";
 import { PAGE_SIZE } from "@/lib/api";
 import {
   CHANNEL_LABELS,
@@ -34,6 +34,7 @@ import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { languageName } from "@/components/branding/LanguagesField";
 import { usePermissions } from "@/lib/roles";
+import { useDebounced } from "@/lib/use-debounced";
 
 export default function ConversationsPage() {
   const can = usePermissions();
@@ -47,7 +48,9 @@ function Conversations() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<ConversationFilter>(NO_FILTER);
   const [page, setPage] = useState(1);
-  const conversations = useConversations(filter, page);
+  const [search, setSearch] = useState("");
+  const words = useDebounced(search);
+  const conversations = useConversations({ ...filter, search: words }, page);
 
   function change(changes: Partial<ConversationFilter>) {
     setFilter({ ...filter, ...changes });
@@ -59,15 +62,27 @@ function Conversations() {
       <PageHeader
         title="Conversations"
         description="What visitors asked, how your assistant answered, and where each answer came from. Personal details are masked."
+        actions={<DateFilter filter={filter} onChange={change} />}
       />
-      <Filters filter={filter} onChange={change} />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(300px,380px)_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,390px)_1fr]">
         {/* On small screens the list hides while a conversation is open */}
         <section
           aria-label="Conversation list"
-          className={`flex flex-col gap-3 ${openId ? "max-lg:hidden" : ""}`}
+          className={`nexora-glass flex flex-col overflow-hidden rounded-2xl ${openId ? "max-lg:hidden" : ""}`}
         >
+          <div className="flex flex-col gap-2.5 border-b border-nx-line p-3 dark:border-nx-line-dark">
+            <SearchField
+              label="Search questions and answers"
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              className="w-full"
+            />
+            <ViewChips filter={filter} onChange={change} />
+          </div>
           {conversations.isPending ? <Spinner /> : null}
           {conversations.isError ? (
             <FormMessage kind="error">{errorMessage(conversations.error)}</FormMessage>
@@ -79,12 +94,14 @@ function Conversations() {
                 openId={openId}
                 onOpen={(conversation) => setOpenId(conversation.id)}
               />
-              <Pagination
-                page={page}
-                pageSize={PAGE_SIZE}
-                total={conversations.data.total}
-                onChange={setPage}
-              />
+              <div className="px-3 empty:hidden">
+                <Pagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={conversations.data.total}
+                  onChange={setPage}
+                />
+              </div>
             </>
           ) : null}
         </section>
@@ -106,64 +123,75 @@ function Conversations() {
   );
 }
 
-function Filters({
+/** The chips of the mockup: All / Unanswered / Handed off / Resolved. */
+function ViewChips({
   filter,
   onChange,
 }: {
   filter: ConversationFilter;
   onChange: (changes: Partial<ConversationFilter>) => void;
 }) {
-  const id = useId();
-  const box =
-    "min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 text-sm dark:border-[#2a4b55] dark:bg-nx-navy";
   return (
-    <div className="flex flex-wrap items-end gap-3 text-sm">
-      <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
-        {(Object.keys(VIEWS) as ConversationView[]).map((view) => (
-          <button
-            key={view}
-            type="button"
-            aria-pressed={filter.view === view}
-            onClick={() => onChange({ view })}
-            className={`min-h-10 rounded-full border px-4 font-semibold ${
-              filter.view === view
-                ? "border-nx-teal bg-nx-teal text-white dark:border-nx-cyan dark:bg-nx-cyan dark:text-nx-navy"
-                : "border-nx-field bg-white text-nx-ink hover:bg-nx-page dark:border-[#2a4b55] dark:bg-transparent dark:text-[#e6f0f3]"
-            }`}
-          >
-            {VIEWS[view]}
-          </button>
-        ))}
-      </div>
-      <div className="ml-auto flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-from`} className="text-xs font-semibold text-nx-muted">
-            From date
-          </label>
-          <input
-            id={`${id}-from`}
-            type="date"
-            value={filter.fromDate}
-            onChange={(event) => onChange({ fromDate: event.target.value })}
-            className={box}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-to`} className="text-xs font-semibold text-nx-muted">
-            To date
-          </label>
-          <input
-            id={`${id}-to`}
-            type="date"
-            value={filter.toDate}
-            onChange={(event) => onChange({ toDate: event.target.value })}
-            className={box}
-          />
-        </div>
-        <Button variant="secondary" onClick={() => onChange(NO_FILTER)}>
+    <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+      {(Object.keys(VIEWS) as ConversationView[]).map((view) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={filter.view === view}
+          onClick={() => onChange({ view })}
+          className={`rounded-full border px-3 py-1 text-[13px] font-medium ${
+            filter.view === view
+              ? "border-nx-navy bg-nx-navy text-white dark:border-nx-cyan dark:bg-nx-cyan dark:text-nx-navy"
+              : "border-nx-field bg-white text-nx-ink hover:bg-nx-page dark:border-[#2a4b55] dark:bg-transparent dark:text-[#e6f0f3]"
+          }`}
+        >
+          {VIEWS[view]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The date filter, small, in the page header: from – to, and Clear when set. */
+function DateFilter({
+  filter,
+  onChange,
+}: {
+  filter: ConversationFilter;
+  onChange: (changes: Partial<ConversationFilter>) => void;
+}) {
+  const box =
+    "min-h-9 rounded-[10px] border border-nx-field bg-white px-2.5 py-1.5 text-sm dark:border-[#2a4b55] dark:bg-nx-navy";
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <input
+        type="date"
+        aria-label="From date"
+        title="From date"
+        value={filter.fromDate}
+        onChange={(event) => onChange({ fromDate: event.target.value })}
+        className={box}
+      />
+      <span aria-hidden="true" className="text-nx-muted">
+        –
+      </span>
+      <input
+        type="date"
+        aria-label="To date"
+        title="To date"
+        value={filter.toDate}
+        onChange={(event) => onChange({ toDate: event.target.value })}
+        className={box}
+      />
+      {filter.fromDate || filter.toDate || filter.view !== "all" ? (
+        <Button
+          variant="secondary"
+          className="min-h-9! py-1.5!"
+          onClick={() => onChange({ ...NO_FILTER, search: filter.search })}
+        >
           Clear
         </Button>
-      </div>
+      ) : null}
     </div>
   );
 }

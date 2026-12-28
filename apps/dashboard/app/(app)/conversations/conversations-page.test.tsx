@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { toQuery } from "@/lib/conversations";
+import { NO_FILTER, toQuery } from "@/lib/conversations";
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { renderWithProviders, sessionAs } from "@/test/render";
 
@@ -170,8 +170,31 @@ describe("Conversations page", () => {
     expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("searches questions and answers (backend decision 0038)", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => json({ page: 1, page_size: 20, total: 0, items: [] }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ConversationsPage />);
+    await screen.findByText("No conversations here.");
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search questions and answers" }),
+      "refund",
+    );
+
+    await waitFor(() =>
+      expect(new URL(backend.calls(LIST).at(-1)!.url).searchParams.get("search")).toBe("refund"),
+    );
+    expect(toQuery({ ...NO_FILTER, search: "  " }, 1).search).toBeUndefined();
+  });
+
   it("sends whole days: 'to' is the start of the day after", () => {
-    const sent = toQuery({ view: "all", fromDate: "2026-12-20", toDate: "2026-12-21" }, 2);
+    const sent = toQuery(
+      { view: "all", fromDate: "2026-12-20", toDate: "2026-12-21", search: "" },
+      2,
+    );
     expect(new Date(sent.from!)).toEqual(new Date(2026, 11, 20));
     expect(new Date(sent.to!)).toEqual(new Date(2026, 11, 22));
     expect(sent.page).toBe(2);
@@ -182,7 +205,7 @@ describe("Conversations page", () => {
     mockFetch({ ...sessionAs("agent"), [LIST]: () => page([]) });
     renderWithProviders(<ConversationsPage />);
 
-    expect(await screen.findByText("No conversations here yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No conversations here.")).toBeInTheDocument();
   });
 
   it("shows the server's problem instead of crashing", async () => {

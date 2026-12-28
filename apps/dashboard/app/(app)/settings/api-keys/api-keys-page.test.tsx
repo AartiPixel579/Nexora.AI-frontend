@@ -24,6 +24,12 @@ const KEY = {
 };
 const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
 
+/** Install opens on "Add to your website"; these tests are about the Developer keys tab. */
+async function openDeveloperKeys() {
+  renderWithProviders(<ApiKeysPage />);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Developer keys" }));
+}
+
 describe("API keys page", () => {
   it("creates a publishable key with its domains and shows the full key only once", async () => {
     const backend = mockFetch({
@@ -33,7 +39,7 @@ describe("API keys page", () => {
         json({ api_key: KEY, key: "pk_FULLSECRETVALUE0000000000000000000a1b2" }, 201),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     await user.type(screen.getByLabelText("Name"), "Shop widget");
@@ -65,7 +71,7 @@ describe("API keys page", () => {
         json({ api_key: { ...KEY, allowed_domains: ["shop.example.com"] }, key: full }, 201),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     await user.type(screen.getByLabelText("Name"), "Shop widget");
@@ -113,7 +119,7 @@ describe("API keys page", () => {
       ],
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     await user.type(screen.getByLabelText("Name"), "Widget");
@@ -139,7 +145,7 @@ describe("API keys page", () => {
       "POST /api/core/v1/api-keys": () => json({ api_key: KEY, key: "pk_COPYME" }, 201),
     });
     const user = userEvent.setup(); // provides a test clipboard
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     await user.type(screen.getByLabelText("Name"), "Shop widget");
@@ -158,7 +164,7 @@ describe("API keys page", () => {
         json({ api_key: { ...KEY, type: "secret", allowed_domains: [] }, key: "sk_X" }, 201),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     expect(screen.getByText(/the widget will not work anywhere/i)).toBeInTheDocument();
@@ -177,7 +183,7 @@ describe("API keys page", () => {
   it("refuses a domain that is not a host before sending anything", async () => {
     mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await user.click(await screen.findByRole("button", { name: "Create key" }));
     await user.type(screen.getByLabelText("Allowed website domains"), "*.acme.com");
@@ -194,7 +200,7 @@ describe("API keys page", () => {
         json({ api_key: { ...KEY, id: "k2" }, key: "pk_NEWKEY" }, 201),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     const row = await screen.findByRole("listitem", { name: "Shop widget" });
     await user.click(within(row).getByRole("button", { name: "Rotate" }));
@@ -209,7 +215,7 @@ describe("API keys page", () => {
   it("does nothing when the confirmation is cancelled", async () => {
     const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([KEY]) });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     const row = await screen.findByRole("listitem", { name: "Shop widget" });
     await user.click(within(row).getByRole("button", { name: "Revoke" }));
@@ -226,7 +232,7 @@ describe("API keys page", () => {
       "POST /api/core/v1/api-keys/k1/revoke": () => apiError(409, "conflict"),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     const row = await screen.findByRole("listitem", { name: "Shop widget" });
     await user.click(within(row).getByRole("button", { name: "Revoke" }));
@@ -243,7 +249,7 @@ describe("API keys page", () => {
       "PATCH /api/core/v1/api-keys/k1": () => json({ ...KEY, name: "Main shop" }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     const row = await screen.findByRole("listitem", { name: "Shop widget" });
     await user.click(within(row).getByRole("button", { name: "Edit" }));
@@ -262,7 +268,7 @@ describe("API keys page", () => {
   it("lists revoked keys only when asked", async () => {
     const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([KEY]) });
     const user = userEvent.setup();
-    renderWithProviders(<ApiKeysPage />);
+    await openDeveloperKeys();
 
     await screen.findByRole("listitem", { name: "Shop widget" });
     expect(new URL(backend.calls(LIST)[0].url).searchParams.get("include_revoked")).toBe("false");
@@ -287,4 +293,80 @@ describe("API keys page", () => {
       expect(backend.keys()).not.toContain(LIST);
     },
   );
+
+  describe("Add to your website (redesign mockup)", () => {
+    const WEBSITE = { ...KEY, last_used_at: "2026-12-23T09:56:00Z" };
+
+    it("shows the websites, the code only after Get the code, and that it works", async () => {
+      const full = "pk_" + "d".repeat(40);
+      const backend = mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: () => page([WEBSITE]),
+        "POST /api/core/v1/api-keys/k1/rotate": () =>
+          json({ api_key: { ...WEBSITE, id: "k2" }, key: full }),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<ApiKeysPage />);
+
+      const step1 = await screen.findByRole("region", { name: /Step 1: Where will/ });
+      expect(within(step1).getByText("shop.example.com")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: /Step 3/ })).toHaveTextContent(
+        /Working: the chat was last used .+ on shop\.example\.com/,
+      );
+      // The full key is never shown again by itself
+      expect(screen.queryByLabelText("Website code")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Get the code" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Get a new website code?" }));
+      await user.click(dialog.getByRole("button", { name: "Get the code" }));
+
+      await waitFor(() =>
+        expect(backend.calls("POST /api/core/v1/api-keys/k1/rotate")).toHaveLength(1),
+      );
+    });
+
+    it("adds a website to the website key at once", async () => {
+      const backend = mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: () => page([WEBSITE]),
+        "PATCH /api/core/v1/api-keys/k1": () =>
+          json({ ...WEBSITE, allowed_domains: ["shop.example.com", "www.acme.com"] }),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<ApiKeysPage />);
+
+      await user.type(await screen.findByLabelText("Website address"), "https://www.Acme.com/x");
+      await user.click(screen.getByRole("button", { name: "Add website" }));
+
+      await waitFor(() => expect(backend.calls("PATCH /api/core/v1/api-keys/k1")).toHaveLength(1));
+      expect(await backend.calls("PATCH /api/core/v1/api-keys/k1")[0].json()).toEqual({
+        allowed_domains: ["shop.example.com", "www.acme.com"],
+      });
+    });
+
+    it("the first website makes the website key and shows its code", async () => {
+      const full = "pk_" + "e".repeat(40);
+      const backend = mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: [() => page([]), () => page([{ ...KEY, allowed_domains: ["www.acme.com"] }])],
+        "POST /api/core/v1/api-keys": () =>
+          json({ api_key: { ...KEY, allowed_domains: ["www.acme.com"] }, key: full }, 201),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<ApiKeysPage />);
+
+      expect(await screen.findByText("Add your website in step 1 to get the code.")).toBeVisible();
+      await user.type(screen.getByLabelText("Website address"), "www.acme.com");
+      await user.click(screen.getByRole("button", { name: "Add website" }));
+
+      expect(await screen.findByLabelText("Website code")).toHaveTextContent(
+        `<script src="http://localhost:3001/widget.js" data-key="${full}" async></script>`,
+      );
+      expect(await backend.calls("POST /api/core/v1/api-keys")[0].json()).toEqual({
+        type: "publishable",
+        name: "Website",
+        allowed_domains: ["www.acme.com"],
+      });
+    });
+  });
 });

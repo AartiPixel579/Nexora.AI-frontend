@@ -21,10 +21,13 @@ export type PreviewBranding = Pick<
 export function ChatPreview({
   branding,
   toggle = false,
+  compact = false,
 }: {
   branding: PreviewBranding;
   /** Show the Open / Closed switch (Branding page) */
   toggle?: boolean;
+  /** Home page (mockup): only the header, greeting and suggested questions, full width */
+  compact?: boolean;
 }) {
   const { colors } = branding;
   const [open, setOpen] = useState(true);
@@ -60,7 +63,7 @@ export function ChatPreview({
       ) : null}
       {open ? (
         <div
-          className="w-72 overflow-hidden rounded-xl border border-slate-200 shadow-lg"
+          className={`${compact ? "w-full" : "w-72"} overflow-hidden rounded-xl border border-slate-200 shadow-lg`}
           style={{ backgroundColor: colors.background, color: colors.text }}
         >
           <div
@@ -83,7 +86,7 @@ export function ChatPreview({
               ) : null}
             </div>
           </div>
-          <div className="flex min-h-32 flex-col gap-2 p-4 text-sm">
+          <div className={`flex flex-col gap-2 p-4 text-sm ${compact ? "" : "min-h-32"}`}>
             {branding.welcome_message ? (
               <p
                 className="max-w-[85%] rounded-lg rounded-tl-none px-3 py-2"
@@ -108,19 +111,24 @@ export function ChatPreview({
                 ))}
               </ul>
             ) : null}
-            <p
-              className="max-w-[85%] self-end rounded-lg rounded-tr-none px-3 py-2"
-              style={{ backgroundColor: colors.primary, color: "#FFFFFF" }}
-            >
-              Hi! I have a question.
-            </p>
+            {compact ? null : (
+              <p
+                className="max-w-[85%] self-end rounded-lg rounded-tr-none px-3 py-2"
+                style={{ backgroundColor: colors.primary, color: "#FFFFFF" }}
+              >
+                Hi! I have a question.
+              </p>
+            )}
           </div>
-          <div className="border-t border-slate-200 px-4 py-3 text-xs opacity-60">
-            Type your message…
-          </div>
+          {compact ? null : (
+            <div className="border-t border-slate-200 px-4 py-3 text-xs opacity-60">
+              Type your message…
+            </div>
+          )}
         </div>
       ) : null}
       <div
+        hidden={compact}
         aria-hidden="true"
         className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-white shadow-lg"
         style={{

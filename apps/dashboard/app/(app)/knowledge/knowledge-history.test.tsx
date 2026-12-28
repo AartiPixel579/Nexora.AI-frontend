@@ -188,9 +188,13 @@ describe("Knowledge page: versions", () => {
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("row", { name: "Help centre" });
-    expect(
-      within(row).getByText(/Added .+ by Asha \(Owner\) · Approved .+ by Asha \(Owner\)/),
-    ).toBeInTheDocument();
+    // short, as in the mockup; the full text with dates on hover
+    expect(within(row).getByText("Asha (Owner)")).toBeInTheDocument();
+    const approved = within(row).getByText("Approved by Asha");
+    expect(approved.closest("td")).toHaveAttribute(
+      "title",
+      expect.stringMatching(/Added .+ by Asha \(Owner\) · Approved .+ by Asha \(Owner\)/),
+    );
   });
 
   it("lists every version with its acknowledgement, newest first", async () => {
