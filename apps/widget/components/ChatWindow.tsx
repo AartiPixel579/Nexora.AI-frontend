@@ -88,7 +88,11 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const question = draft.trim();
+    await send(draft.trim());
+  }
+
+  /** Sends a question: typed, or a suggested question tapped under the welcome (0036). */
+  async function send(question: string) {
     if (!question || sending) return;
     setError(null);
     setSending(true);
@@ -170,6 +174,7 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
         <div className="flex-1">
           <h1 className="text-base font-semibold">{config.chatbot_name}</h1>
           <p className="text-xs opacity-90">{config.tagline || config.display_name}</p>
+          <LanguageBadge languages={config.languages} />
         </div>
         {messages.length > 0 ? (
           <button
@@ -184,6 +189,22 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
 
       <div role="log" aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
         <Bubble role="assistant" color={primary} content={config.welcome_message} />
+        {messages.length === 0 && !sending && (config.suggested_questions ?? []).length > 0 ? (
+          <ul aria-label="Suggested questions" className="flex flex-wrap gap-2">
+            {(config.suggested_questions ?? []).map((question) => (
+              <li key={question}>
+                <button
+                  type="button"
+                  onClick={() => void send(question)}
+                  className="rounded-full border bg-white px-3 py-1.5 text-left text-sm hover:bg-slate-50"
+                  style={{ borderColor: primary, color: primary }}
+                >
+                  {question}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {messages.map((message) => (
           <Bubble
             key={message.id}
@@ -305,4 +326,47 @@ function SourceList({ sources }: { sources: Source[] }) {
 function sourceLabel(source: Source): string {
   const title = (source.title || "Document").replace(/^https?:\/\//, "").replace(/\/$/, "");
   return source.page ? `${title}, page ${source.page}` : title;
+}
+
+/** Each supported language in its own name (backend decision 0030). */
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  hi: "हिन्दी",
+  es: "Español",
+  fr: "Français",
+  de: "Deutsch",
+};
+
+/**
+ * "🌐 EN · HI · ES · FR · DE" under the assistant's name: visitors see at once that they can
+ * write in their own language. Tapping it says so in words (no hover needed on phones). The
+ * chat already answers in the language the visitor writes in, so there is nothing to choose.
+ */
+function LanguageBadge({ languages }: { languages: string[] }) {
+  const [open, setOpen] = useState(false);
+  const known = languages.filter((code) => code in LANGUAGE_NAMES);
+  if (known.length < 2) return null;
+  const names = known.map((code) => LANGUAGE_NAMES[code]);
+  return (
+    <div className="relative mt-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Languages: ${names.join(", ")}`}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold tracking-wide hover:bg-white/30"
+      >
+        <span aria-hidden="true">🌐</span>
+        {known.map((code) => code.toUpperCase()).join(" · ")}
+      </button>
+      {open ? (
+        <p
+          role="note"
+          className="absolute left-0 z-10 mt-1 w-64 rounded-lg bg-white px-3 py-2 text-xs text-slate-800 shadow-lg"
+        >
+          Write in any of these languages: {names.join(", ")}. I reply in the same one.
+        </p>
+      ) : null}
+    </div>
+  );
 }

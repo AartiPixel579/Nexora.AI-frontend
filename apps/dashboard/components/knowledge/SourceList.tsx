@@ -9,7 +9,7 @@
  * Shown as a table (decision 0011, from the BRD): approve and reject stay on the row, the other
  * actions (Delete too) are in each row's "More actions" menu.
  */
-import { Children, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
@@ -38,6 +38,7 @@ import {
 } from "@/lib/knowledge";
 
 import { ConfirmDialog } from "../ConfirmDialog";
+import { MenuItem, RowMenu } from "../RowMenu";
 import { Button, FormMessage, TextField } from "../ui";
 import { SourceHistory } from "./SourceHistory";
 import { SourcePreview } from "./SourcePreview";
@@ -154,9 +155,10 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
   return (
     <div className="flex flex-col gap-3">
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      <div className="overflow-x-auto rounded-2xl border border-nx-line bg-white dark:border-nx-line-dark dark:bg-nx-card-dark">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="bg-nx-page text-xs font-semibold tracking-wide text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
+      {/* Scrolls sideways only on small screens, so the row menus are never cut off */}
+      <div className="rounded-2xl border border-nx-line bg-white max-lg:overflow-x-auto dark:border-nx-line-dark dark:bg-nx-card-dark">
+        <table className="w-full text-left text-sm max-lg:min-w-[720px]">
+          <thead className="[&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl bg-nx-page text-xs font-semibold tracking-wide text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
             <tr>
               <th scope="col" className="px-4 py-3">
                 Name
@@ -580,58 +582,5 @@ function EditSourceForm({ source, onDone }: { source: KnowledgeSource; onDone: (
         </Button>
       </div>
     </div>
-  );
-}
-
-/**
- * A row's "More actions" menu (decision 0011). A native <details>, so it works with the
- * keyboard; it closes after a choice or when focus leaves it.
- */
-function RowMenu({ name, children }: { name: string; children: ReactNode }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  if (Children.toArray(children).length === 0) return null;
-  const close = () => menu.current?.removeAttribute("open");
-  return (
-    <details
-      ref={menu}
-      className="relative"
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("[data-menu-item]")) close();
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close();
-      }}
-    >
-      <summary
-        aria-label={`More actions for ${name}`}
-        className="flex min-h-10 cursor-pointer list-none items-center rounded-[10px] border border-nx-field px-3 text-nx-ink hover:bg-nx-page dark:border-[#2a4b55] dark:text-[#e6f0f3] dark:hover:bg-white/6 [&::-webkit-details-marker]:hidden"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
-      </summary>
-      <div
-        role="group"
-        aria-label={`Actions for ${name}`}
-        className="absolute right-0 z-20 mt-1 flex min-w-48 flex-col rounded-xl border border-nx-line bg-white py-1 shadow-lg dark:border-nx-line-dark dark:bg-nx-card-dark"
-      >
-        {children}
-      </div>
-    </details>
-  );
-}
-
-function MenuItem({ danger = false, ...props }: ComponentProps<"button"> & { danger?: boolean }) {
-  return (
-    <button
-      type="button"
-      data-menu-item
-      className={`px-4 py-2 text-left text-sm font-medium hover:bg-nx-page disabled:opacity-50 dark:hover:bg-white/6 ${
-        danger ? "text-[#b3261e] dark:text-rose-300" : "text-nx-ink dark:text-[#e6f0f3]"
-      }`}
-      {...props}
-    />
   );
 }

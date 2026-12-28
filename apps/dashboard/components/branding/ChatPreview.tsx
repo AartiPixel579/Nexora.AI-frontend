@@ -1,65 +1,133 @@
+"use client";
+
 /**
  * Live preview of the chat widget with the company's branding (F02).
- * Updates while the client types or picks colours, before anything is saved.
+ * Updates while the client types or picks colours, before anything is saved. Like the widget
+ * (decision 0014): the suggested questions as chips (0036), the languages badge, and an
+ * Open / Closed switch to see the button alone.
  */
+import { useState } from "react";
+
 import type { TenantSettings } from "@/lib/api";
 
 export type PreviewBranding = Pick<
   TenantSettings,
   "display_name" | "chatbot_name" | "welcome_message" | "tagline" | "colors"
-> & { logoUrl: string | null };
+> & {
+  logoUrl: string | null;
+  suggested_questions?: string[];
+  languages?: string[];
+};
 
-export function ChatPreview({ branding }: { branding: PreviewBranding }) {
+export function ChatPreview({
+  branding,
+  toggle = false,
+}: {
+  branding: PreviewBranding;
+  /** Show the Open / Closed switch (Branding page) */
+  toggle?: boolean;
+}) {
   const { colors } = branding;
+  const [open, setOpen] = useState(true);
+  const questions = branding.suggested_questions ?? [];
+  const languages = (branding.languages ?? []).map((code) => code.toUpperCase());
   return (
     <figure
       aria-label="Widget preview"
       className="nexora-preserve-light flex flex-col items-end gap-3"
     >
-      <div
-        className="w-72 overflow-hidden rounded-xl border border-slate-200 shadow-lg"
-        style={{ backgroundColor: colors.background, color: colors.text }}
-      >
+      {toggle ? (
         <div
-          className="flex items-center gap-3 px-4 py-3"
-          style={{ backgroundColor: colors.primary, color: "#FFFFFF" }}
+          role="group"
+          aria-label="Preview"
+          className="flex self-stretch rounded-[10px] border border-slate-200 bg-white p-1 text-xs font-semibold"
         >
-          {branding.logoUrl ? (
-            // A short-lived link from file storage, so the plain img tag is right here
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={branding.logoUrl}
-              alt={`${branding.display_name} logo`}
-              className="h-8 w-8 rounded bg-white object-contain"
-            />
-          ) : null}
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{branding.chatbot_name || "Assistant"}</p>
-            {branding.tagline ? (
-              <p className="truncate text-xs opacity-90">{branding.tagline}</p>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex min-h-32 flex-col gap-2 p-4 text-sm">
-          {branding.welcome_message ? (
-            <p
-              className="max-w-[85%] rounded-lg rounded-tl-none px-3 py-2"
-              style={{ backgroundColor: colors.secondary, color: colors.text }}
+          {[
+            ["Open", true],
+            ["Closed", false],
+          ].map(([label, value]) => (
+            <button
+              key={String(label)}
+              type="button"
+              aria-pressed={open === value}
+              onClick={() => setOpen(value as boolean)}
+              className={`flex-1 rounded-md px-3 py-1.5 ${
+                open === value ? "bg-[#0e7c86] text-white" : "text-slate-600 hover:bg-slate-50"
+              }`}
             >
-              {branding.welcome_message}
-            </p>
-          ) : null}
-          <p
-            className="max-w-[85%] self-end rounded-lg rounded-tr-none px-3 py-2"
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {open ? (
+        <div
+          className="w-72 overflow-hidden rounded-xl border border-slate-200 shadow-lg"
+          style={{ backgroundColor: colors.background, color: colors.text }}
+        >
+          <div
+            className="flex items-center gap-3 px-4 py-3"
             style={{ backgroundColor: colors.primary, color: "#FFFFFF" }}
           >
-            Hi! I have a question.
-          </p>
+            {branding.logoUrl ? (
+              // A short-lived link from file storage, so the plain img tag is right here
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={branding.logoUrl}
+                alt={`${branding.display_name} logo`}
+                className="h-8 w-8 rounded bg-white object-contain"
+              />
+            ) : null}
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{branding.chatbot_name || "Assistant"}</p>
+              {branding.tagline ? (
+                <p className="truncate text-xs opacity-90">{branding.tagline}</p>
+              ) : null}
+              {languages.length > 1 ? (
+                <p className="mt-1 inline-flex rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold">
+                  <span aria-hidden="true">🌐&nbsp;</span>
+                  {languages.join(" · ")}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex min-h-32 flex-col gap-2 p-4 text-sm">
+            {branding.welcome_message ? (
+              <p
+                className="max-w-[85%] rounded-lg rounded-tl-none px-3 py-2"
+                style={{ backgroundColor: colors.secondary, color: colors.text }}
+              >
+                {branding.welcome_message}
+              </p>
+            ) : null}
+            {questions.length > 0 ? (
+              <ul
+                aria-label="Suggested questions in the preview"
+                className="flex flex-wrap gap-1.5"
+              >
+                {questions.map((question, index) => (
+                  <li
+                    key={`${question}-${index}`}
+                    className="rounded-full border bg-white px-2.5 py-1 text-xs"
+                    style={{ borderColor: colors.primary, color: colors.primary }}
+                  >
+                    {question}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p
+              className="max-w-[85%] self-end rounded-lg rounded-tr-none px-3 py-2"
+              style={{ backgroundColor: colors.primary, color: "#FFFFFF" }}
+            >
+              Hi! I have a question.
+            </p>
+          </div>
+          <div className="border-t border-slate-200 px-4 py-3 text-xs opacity-60">
+            Type your message…
+          </div>
         </div>
-        <div className="border-t border-slate-200 px-4 py-3 text-xs opacity-60">
-          Type your message…
-        </div>
-      </div>
+      ) : null}
       <div
         aria-hidden="true"
         className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-white shadow-lg"

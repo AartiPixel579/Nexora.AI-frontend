@@ -1,4 +1,4 @@
-/** Settings > Team (B10): list, add, change role, deactivate, rules, roles. */
+/** Settings > Team (B10, decision 0014): table, ⋯ menu, add, change role, deactivate, roles. */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -29,21 +29,35 @@ const RIYA = {
 };
 const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
 
+/** Opens "Change role" in the teammate's ⋯ menu; returns the dialog. */
+async function openChangeRole(name: string) {
+  const row = await screen.findByRole("row", { name });
+  await userEvent.setup().click(within(row).getByRole("button", { name: "Change role" }));
+  return within(screen.getByRole("dialog", { name: `Change the role of ${name}?` }));
+}
+
 describe("Team page", () => {
   it("lists teammates; you cannot change or deactivate yourself", async () => {
     mockFetch({ ...sessionAs("owner"), [LIST]: () => page([ME, RIYA]) });
     renderWithProviders(<TeamPage />);
 
-    const mine = await screen.findByRole("listitem", { name: "Asha" });
+    const mine = await screen.findByRole("row", { name: "Asha" });
     expect(within(mine).getByText("(you)")).toBeInTheDocument();
     expect(within(mine).queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
+    expect(within(mine).queryByLabelText("More actions for Asha")).not.toBeInTheDocument();
 
-    const riya = screen.getByRole("listitem", { name: "Riya" });
+    const riya = screen.getByRole("row", { name: "Riya" });
     expect(within(riya).getByText("riya@acme.test")).toBeInTheDocument();
     expect(within(riya).getByText("Last login: never")).toBeInTheDocument();
-    expect(within(riya).getByRole("combobox", { name: "Role of Riya" })).toHaveValue(
-      "knowledge_editor",
-    );
+    expect(within(riya).getByText("Knowledge editor")).toBeInTheDocument();
+    expect(within(riya).getByText("Active")).toBeInTheDocument();
+    // every action is in the row's ⋯ menu
+    const menu = within(riya).getByRole("group", { name: "Actions for Riya" });
+    expect(
+      within(menu)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Change role", "Reset password", "Deactivate"]);
   });
 
   it("asks only for active teammates unless 'show deactivated' is ticked", async () => {
@@ -51,11 +65,11 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    await screen.findByRole("listitem", { name: "Asha" });
+    await screen.findByRole("row", { name: "Asha" });
     expect(new URL(backend.calls(LIST)[0].url).searchParams.get("is_active")).toBe("true");
 
     await user.click(screen.getByLabelText("Show deactivated teammates"));
-    await screen.findByRole("listitem", { name: "Asha" });
+    await screen.findByRole("row", { name: "Asha" });
     const last = backend.calls(LIST).at(-1)!;
     expect(new URL(last.url).searchParams.has("is_active")).toBe(false);
   });
@@ -73,13 +87,15 @@ describe("Team page", () => {
     });
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("combobox", { name: "Role of Riya" });
-    const offered = within(riya)
+    let dialog = await openChangeRole("Riya");
+    const offered = within(dialog.getByRole("combobox", { name: "Role of Riya" }))
       .getAllByRole("option")
       .map((option) => option.textContent);
     expect(offered).toEqual(["Owner", "Admin", "Knowledge editor"]);
-    const arjun = screen.getByRole("combobox", { name: "Role of Arjun" });
-    expect(arjun).toHaveValue("agent");
+    await userEvent.setup().click(dialog.getByRole("button", { name: "Cancel" }));
+    dialog = await openChangeRole("Arjun");
+    expect(dialog.getByRole("combobox", { name: "Role of Arjun" })).toHaveValue("agent");
+    await userEvent.setup().click(dialog.getByRole("button", { name: "Cancel" }));
     expect(
       screen.queryByText("Answers the chats the assistant hands over to a person."),
     ).not.toBeInTheDocument();
@@ -101,15 +117,20 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("combobox", { name: "Role of Riya" });
+    let dialog = await openChangeRole("Riya");
     expect(
-      within(riya)
+      within(dialog.getByRole("combobox", { name: "Role of Riya" }))
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual(["Owner", "Admin", "Knowledge editor", "Handoff specialist"]);
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
     // an old account keeps its role until someone changes it
-    expect(screen.getByRole("combobox", { name: "Role of Old viewer" })).toHaveValue("viewer");
-    expect(screen.getAllByText("Viewer (no longer used)").length).toBeGreaterThan(0);
+    expect(
+      within(screen.getByRole("row", { name: "Old viewer" })).getByText("Viewer (no longer used)"),
+    ).toBeInTheDocument();
+    dialog = await openChangeRole("Old viewer");
+    expect(dialog.getByRole("combobox", { name: "Role of Old viewer" })).toHaveValue("viewer");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
 
     await user.click(screen.getByRole("button", { name: "Add teammate" }));
     expect(screen.getByRole("radio", { name: /^Handoff specialist/ })).toBeInTheDocument();
@@ -139,7 +160,7 @@ describe("Team page", () => {
       role: "knowledge_editor",
       password: "Long-enough-1",
     });
-    expect(await screen.findByRole("listitem", { name: "Riya" })).toBeInTheDocument();
+    expect(await screen.findByRole("row", { name: "Riya" })).toBeInTheDocument();
   });
 
   it("keeps 'Add teammate' disabled until the password meets every rule", async () => {
@@ -188,12 +209,14 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    const boss = await screen.findByRole("listitem", { name: "Boss" });
-    expect(within(boss).queryByRole("combobox")).not.toBeInTheDocument();
+    const boss = await screen.findByRole("row", { name: "Boss" });
+    expect(within(boss).queryByRole("button", { name: "Change role" })).not.toBeInTheDocument();
     expect(within(boss).getByText("Owner")).toBeInTheDocument();
 
-    const select = screen.getByRole("combobox", { name: "Role of Riya" });
+    const dialog = await openChangeRole("Riya");
+    const select = dialog.getByRole("combobox", { name: "Role of Riya" });
     expect(within(select).queryByRole("option", { name: "Owner" })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
 
     await user.click(screen.getByRole("button", { name: "Add teammate" }));
     expect(screen.queryByLabelText(/^Owner/)).not.toBeInTheDocument();
@@ -208,10 +231,9 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    await user.selectOptions(
-      await screen.findByRole("combobox", { name: "Role of Riya" }),
-      "agent",
-    );
+    const dialog = await openChangeRole("Riya");
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Role of Riya" }), "agent");
+    await user.click(dialog.getByRole("button", { name: "Save role" }));
 
     expect(await screen.findByText("Riya is now Handoff specialist.")).toBeInTheDocument();
     expect(await backend.calls(`PATCH /api/core/v1/users/${RIYA.id}`)[0].json()).toEqual({
@@ -239,10 +261,9 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    await user.selectOptions(
-      await screen.findByRole("combobox", { name: "Role of Boss" }),
-      "admin",
-    );
+    const dialog = await openChangeRole("Boss");
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Role of Boss" }), "admin");
+    await user.click(dialog.getByRole("button", { name: "Save role" }));
     expect(
       await screen.findByText("The company must keep at least one active owner."),
     ).toBeInTheDocument();
@@ -257,7 +278,7 @@ describe("Team page", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    const riya = await screen.findByRole("row", { name: "Riya" });
     await user.click(within(riya).getByRole("button", { name: "Deactivate" }));
     const dialog = screen.getByRole("dialog", { name: "Deactivate Riya?" });
     await user.click(within(dialog).getByRole("button", { name: "Deactivate" }));
@@ -291,7 +312,7 @@ describe("Team page: passwords and reactivate (decision 0029)", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    const riya = await screen.findByRole("row", { name: "Riya" });
     await user.click(within(riya).getByRole("button", { name: "Reset password" }));
     const dialog = screen.getByRole("dialog", { name: "Reset the password of Riya?" });
     const confirm = within(dialog).getByRole("button", { name: "Set temporary password" });
@@ -314,7 +335,7 @@ describe("Team page: passwords and reactivate (decision 0029)", () => {
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    const riya = await screen.findByRole("row", { name: "Riya" });
     expect(within(riya).queryByRole("button", { name: "Reset password" })).toBeNull();
     await user.click(within(riya).getByRole("button", { name: "Reactivate" }));
 
@@ -330,7 +351,7 @@ describe("Team page: passwords and reactivate (decision 0029)", () => {
     });
     renderWithProviders(<TeamPage />);
 
-    const owner = await screen.findByRole("listitem", { name: "Old Owner" });
+    const owner = await screen.findByRole("row", { name: "Old Owner" });
     expect(within(owner).queryByRole("button", { name: "Reactivate" })).toBeNull();
   });
 
@@ -341,7 +362,7 @@ describe("Team page: passwords and reactivate (decision 0029)", () => {
     });
     renderWithProviders(<TeamPage />);
 
-    const riya = await screen.findByRole("listitem", { name: "Riya" });
+    const riya = await screen.findByRole("row", { name: "Riya" });
     expect(within(riya).getByText("Temporary password")).toBeInTheDocument();
   });
 });

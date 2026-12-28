@@ -51,6 +51,7 @@ function BrandingSettings() {
           canEdit={canEdit}
           sections={LANGUAGES_SHOWN ? ["branding", "languages"] : ["branding"]}
           submitLabel="Save and publish"
+          allowReset
           onSaved={(saved) => setSavedVersion(saved.version)}
           onReload={() => void settings.refetch()}
         />

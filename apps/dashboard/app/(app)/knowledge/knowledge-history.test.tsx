@@ -311,6 +311,28 @@ describe("Knowledge page: versions", () => {
     );
   });
 
+  it("says 'Read again' for a newest version that failed (it never went live)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([source({ status: "failed", version: 3, active_version: null })]),
+      [VERSIONS]: () =>
+        json({
+          page: 1,
+          page_size: 20,
+          total: 1,
+          items: [version({ version: 3, is_newest: true, is_active: false })],
+        }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "History" }));
+    const newest = await screen.findByRole("listitem", { name: "Version 3" });
+    expect(within(newest).queryByRole("button", { name: "Make live" })).toBeNull();
+    await user.click(within(newest).getByRole("button", { name: "Read again" }));
+    expect(screen.getByRole("dialog", { name: "Read version 3 again?" })).toBeInTheDocument();
+  });
+
   it("offers no 'Make live' while a version is processed or a request waits", async () => {
     mockFetch({
       ...sessionAs("owner"),

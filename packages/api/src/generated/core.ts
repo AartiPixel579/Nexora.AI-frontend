@@ -1960,6 +1960,11 @@ export interface components {
             chatbot_name: string;
             welcome_message: string;
             tagline: string | null;
+            /**
+             * @description Up to 3 questions the widget shows as tappable chips under the welcome message
+             *     (decision 0036). Empty = none. Versions saved before this field have none.
+             */
+            suggested_questions: string[];
             languages: components["schemas"]["Language"][];
             /**
              * @description Must be one of `languages`. Only used until the visitor writes something in a clear
@@ -1984,6 +1989,11 @@ export interface components {
             chatbot_name?: string;
             welcome_message?: string;
             tagline?: string | null;
+            /**
+             * @description Replaces the whole list (decision 0036). Each 1-100 characters after trimming, no
+             *     two the same (ignoring case); [] removes them all.
+             */
+            suggested_questions?: string[];
             /** @description One or more of the supported languages (decision 0030), no duplicates. */
             languages?: components["schemas"]["Language"][];
             /**
@@ -2035,6 +2045,11 @@ export interface components {
             chatbot_name: string;
             welcome_message: string;
             tagline: string | null;
+            /**
+             * @description Up to 3 questions the widget shows as tappable chips under the welcome message
+             *     (decision 0036). Empty = none. Versions saved before this field have none.
+             */
+            suggested_questions: string[];
             languages: components["schemas"]["Language"][];
             default_language: components["schemas"]["Language"];
             enabled_features: components["schemas"]["EnabledFeatures"];

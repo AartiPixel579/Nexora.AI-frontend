@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The company's teammates (B10): role, last login, change role, deactivate, and (decision
- * 0029) set a temporary password and reactivate.
+ * The company's teammates (B10) as a table, as in the mockup (decision 0014): person, role,
+ * query types (0035), status, and every action in the row's ⋯ menu: change role, reset
+ * password (0029), deactivate or reactivate. Deactivating keeps the person's history.
  */
 import { useState } from "react";
 
@@ -25,15 +26,24 @@ import {
 } from "@/lib/team";
 import { useFlash } from "@/lib/use-flash";
 
+import { useQueryTypes } from "@/lib/query-types";
+import { usePermissions } from "@/lib/roles";
+
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PasswordChecklist } from "../PasswordChecklist";
-import { Button, FormMessage, TextField } from "../ui";
+import { MenuItem, RowMenu } from "../RowMenu";
+import { FormMessage, TextField } from "../ui";
+
+const CELL = "px-4 py-3 align-middle";
+const PILL = "rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
 
 export function TeamList({ users }: { users: User[] }) {
   const { user: me } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useFlash<string>();
   const [leaving, setLeaving] = useState<User | null>(null);
+  const [changing, setChanging] = useState<User | null>(null);
+  const [newRole, setNewRole] = useState<Role | "">("");
   const [resetting, setResetting] = useState<User | null>(null);
   const [tempPassword, setTempPassword] = useState("");
   const [tempError, setTempError] = useState<string | null>(null);
@@ -42,16 +52,28 @@ export function TeamList({ users }: { users: User[] }) {
   const resetPassword = useResetPassword();
   const reactivate = useReactivate();
   const allowed = rolesYouCanGive(me?.role, me?.hidden_features);
+  const can = usePermissions();
+  const queryTypes = useQueryTypes(can("manageQueryTypes"));
+  /** "Technical, Pricing" for each specialist (decision 0035) */
+  function typesOf(teammate: User): string {
+    const names = (queryTypes.data ?? [])
+      .filter((type) => type.specialists.some((person) => person.id === teammate.id))
+      .map((type) => type.name);
+    return names.length > 0 ? names.join(", ") : "—";
+  }
 
-  async function onRoleChange(teammate: User, role: Role) {
+  async function onRoleChange() {
+    if (!changing || !newRole) return;
+    const teammate = changing;
     setError(null);
     setDone(null);
     try {
-      await changeRole.mutateAsync({ id: teammate.id, role });
-      setDone(`${teammate.name} is now ${roleLabel(role)}.`);
+      await changeRole.mutateAsync({ id: teammate.id, role: newRole });
+      setDone(`${teammate.name} is now ${roleLabel(newRole)}.`);
     } catch (caught) {
       setError(teamError(caught));
     }
+    setChanging(null);
   }
 
   async function onDeactivate() {
@@ -102,97 +124,146 @@ export function TeamList({ users }: { users: User[] }) {
   }
 
   if (users.length === 0) {
-    return <p className="text-sm text-slate-600">No teammates to show.</p>;
+    return <p className="text-sm text-nx-muted">No teammates to show.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
       {error ? <FormMessage kind="error">{error}</FormMessage> : null}
       {done ? <FormMessage kind="success">{done}</FormMessage> : null}
-      <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-        {users.map((teammate) => {
-          const isMe = me?.id === teammate.id;
-          const manageable = canManage(me, teammate);
-          return (
-            <li
-              key={teammate.id}
-              aria-label={teammate.name}
-              className={`flex flex-wrap items-center gap-3 p-4 ${
-                teammate.is_active ? "" : "bg-slate-50 text-slate-500"
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">
-                  {teammate.name}
-                  {isMe ? <span className="ml-2 text-xs text-slate-500">(you)</span> : null}
-                </p>
-                <p className="text-sm text-slate-600">{teammate.email}</p>
-                <p className="text-xs text-slate-500">
-                  Last login:{" "}
-                  {teammate.last_login_at ? formatDate(teammate.last_login_at) : "never"}
-                </p>
-              </div>
-
-              {teammate.is_active ? null : (
-                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">
-                  Deactivated
-                </span>
-              )}
-              {teammate.is_active && teammate.must_change_password ? (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                  Temporary password
-                </span>
-              ) : null}
-              {canReactivate(me, teammate) ? (
-                <Button
-                  variant="secondary"
-                  disabled={reactivate.isPending}
-                  onClick={() => void onReactivate(teammate)}
+      <div className="rounded-2xl border border-nx-line bg-white max-lg:overflow-x-auto dark:border-nx-line-dark dark:bg-nx-card-dark">
+        <table className="w-full text-left text-sm max-lg:min-w-[680px]">
+          <thead className="bg-nx-page text-xs font-semibold tracking-wide text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8] [&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl">
+            <tr>
+              <th scope="col" className="px-4 py-3">
+                Person
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Role
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Query types
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Status
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-nx-line dark:divide-nx-line-dark">
+            {users.map((teammate) => {
+              const isMe = me?.id === teammate.id;
+              const manageable = canManage(me, teammate);
+              return (
+                <tr
+                  key={teammate.id}
+                  aria-label={teammate.name}
+                  className={teammate.is_active ? "" : "text-nx-muted dark:text-[#7fa4ae]"}
                 >
-                  Reactivate
-                </Button>
-              ) : null}
+                  <td className={CELL}>
+                    <span className="block font-semibold text-nx-ink dark:text-white">
+                      {teammate.name}
+                      {isMe ? (
+                        <span className="ml-2 text-xs font-normal text-nx-muted">(you)</span>
+                      ) : null}
+                    </span>
+                    <span className="block text-xs text-nx-muted dark:text-[#9fc0c8]">
+                      {teammate.email}
+                    </span>
+                    <span className="block text-xs text-nx-muted dark:text-[#9fc0c8]">
+                      Last login:{" "}
+                      {teammate.last_login_at ? formatDate(teammate.last_login_at) : "never"}
+                    </span>
+                  </td>
+                  <td className={`${CELL} whitespace-nowrap`}>{roleLabel(teammate.role)}</td>
+                  <td className={CELL}>{typesOf(teammate)}</td>
+                  <td className={CELL}>
+                    {!teammate.is_active ? (
+                      <span className={`${PILL} bg-slate-200 text-slate-700`}>Deactivated</span>
+                    ) : teammate.must_change_password ? (
+                      <span className={`${PILL} bg-amber-100 text-amber-800`}>
+                        Temporary password
+                      </span>
+                    ) : (
+                      <span className={`${PILL} bg-green-100 text-green-800`}>Active</span>
+                    )}
+                  </td>
+                  <td className={`${CELL} text-right`}>
+                    <div className="flex justify-end">
+                      <RowMenu name={teammate.name}>
+                        {manageable ? (
+                          <MenuItem
+                            onClick={() => {
+                              setNewRole(teammate.role);
+                              setChanging(teammate);
+                            }}
+                          >
+                            Change role
+                          </MenuItem>
+                        ) : null}
+                        {manageable ? (
+                          <MenuItem onClick={() => setResetting(teammate)}>Reset password</MenuItem>
+                        ) : null}
+                        {canReactivate(me, teammate) ? (
+                          <MenuItem
+                            disabled={reactivate.isPending}
+                            onClick={() => void onReactivate(teammate)}
+                          >
+                            Reactivate
+                          </MenuItem>
+                        ) : null}
+                        {manageable ? (
+                          <MenuItem danger onClick={() => setLeaving(teammate)}>
+                            Deactivate
+                          </MenuItem>
+                        ) : null}
+                      </RowMenu>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-              {manageable ? (
-                <>
-                  <label className="flex items-center gap-2 text-sm">
-                    <span className="sr-only">Role of {teammate.name}</span>
-                    <select
-                      value={teammate.role}
-                      disabled={changeRole.isPending}
-                      onChange={(event) => void onRoleChange(teammate, event.target.value as Role)}
-                      className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-                    >
-                      {/* Their own role stays listed even when it is hidden (decision 0031) */}
-                      {ROLES.filter(
-                        (item) => allowed.includes(item.role) || item.role === teammate.role,
-                      ).map((item) => (
-                        <option key={item.role} value={item.role}>
-                          {item.label}
-                        </option>
-                      ))}
-                      {/* An old Viewer keeps the role until changed; never offered (0011) */}
-                      {ROLES.some((item) => item.role === teammate.role) ? null : (
-                        <option value={teammate.role}>{roleLabel(teammate.role)}</option>
-                      )}
-                    </select>
-                  </label>
-                  <Button variant="secondary" onClick={() => setResetting(teammate)}>
-                    Reset password
-                  </Button>
-                  <Button variant="secondary" onClick={() => setLeaving(teammate)}>
-                    Deactivate
-                  </Button>
-                </>
-              ) : (
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">
-                  {roleLabel(teammate.role)}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {changing ? (
+        <ConfirmDialog
+          title={`Change the role of ${changing.name}?`}
+          confirmLabel="Save role"
+          busy={changeRole.isPending}
+          confirmDisabled={!newRole || newRole === changing.role}
+          extra={
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Role of {changing.name}
+              <select
+                value={newRole}
+                onChange={(event) => setNewRole(event.target.value as Role)}
+                className="min-h-11 rounded-[10px] border border-nx-field bg-white px-3 py-2 font-normal dark:border-[#2a4b55] dark:bg-nx-navy"
+              >
+                {/* Their own role stays listed even when it is hidden (decision 0031) */}
+                {ROLES.filter(
+                  (item) => allowed.includes(item.role) || item.role === changing.role,
+                ).map((item) => (
+                  <option key={item.role} value={item.role}>
+                    {item.label}
+                  </option>
+                ))}
+                {/* An old Viewer keeps the role until changed; never offered (0011) */}
+                {ROLES.some((item) => item.role === changing.role) ? null : (
+                  <option value={changing.role}>{roleLabel(changing.role)}</option>
+                )}
+              </select>
+            </label>
+          }
+          onConfirm={() => void onRoleChange()}
+          onCancel={() => setChanging(null)}
+        >
+          {ROLES.find((item) => item.role === newRole)?.can ?? ""}
+        </ConfirmDialog>
+      ) : null}
 
       {resetting ? (
         <ConfirmDialog
