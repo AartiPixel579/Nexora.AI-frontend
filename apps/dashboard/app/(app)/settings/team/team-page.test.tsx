@@ -80,12 +80,40 @@ describe("Team page", () => {
     expect(offered).toEqual(["Owner", "Admin", "Knowledge editor"]);
     const arjun = screen.getByRole("combobox", { name: "Role of Arjun" });
     expect(arjun).toHaveValue("agent");
-    expect(screen.queryByText("Handles chats handed over to a person.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Answers the chats the assistant hands over to a person."),
+    ).not.toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Add teammate" }));
-    expect(screen.queryByRole("radio", { name: /^Agent/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /^Handoff specialist/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /^Viewer/ })).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /^Knowledge editor/ })).toBeInTheDocument();
+  });
+
+  it("names the roles as in the BRD and never offers Viewer (decision 0011)", async () => {
+    const OLD = {
+      ...RIYA,
+      id: "55555555-5555-5555-5555-555555555555",
+      name: "Old viewer",
+      role: "viewer",
+    };
+    mockFetch({ ...sessionAs("owner"), [LIST]: () => page([ME, RIYA, OLD]) });
+    const user = userEvent.setup();
+    renderWithProviders(<TeamPage />);
+
+    const riya = await screen.findByRole("combobox", { name: "Role of Riya" });
+    expect(
+      within(riya)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Owner", "Admin", "Knowledge editor", "Handoff specialist"]);
+    // an old account keeps its role until someone changes it
+    expect(screen.getByRole("combobox", { name: "Role of Old viewer" })).toHaveValue("viewer");
+    expect(screen.getAllByText("Viewer (no longer used)").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "Add teammate" }));
+    expect(screen.getByRole("radio", { name: /^Handoff specialist/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /^Viewer/ })).not.toBeInTheDocument();
   });
 
   it("adds a teammate with a role and first password", async () => {
@@ -174,20 +202,20 @@ describe("Team page", () => {
   it("changes a role", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
-      [LIST]: [() => page([ME, RIYA]), () => page([ME, { ...RIYA, role: "viewer" }])],
-      [`PATCH /api/core/v1/users/${RIYA.id}`]: () => json({ ...RIYA, role: "viewer" }),
+      [LIST]: [() => page([ME, RIYA]), () => page([ME, { ...RIYA, role: "agent" }])],
+      [`PATCH /api/core/v1/users/${RIYA.id}`]: () => json({ ...RIYA, role: "agent" }),
     });
     const user = userEvent.setup();
     renderWithProviders(<TeamPage />);
 
     await user.selectOptions(
       await screen.findByRole("combobox", { name: "Role of Riya" }),
-      "viewer",
+      "agent",
     );
 
-    expect(await screen.findByText("Riya is now Viewer.")).toBeInTheDocument();
+    expect(await screen.findByText("Riya is now Handoff specialist.")).toBeInTheDocument();
     expect(await backend.calls(`PATCH /api/core/v1/users/${RIYA.id}`)[0].json()).toEqual({
-      role: "viewer",
+      role: "agent",
     });
   });
 

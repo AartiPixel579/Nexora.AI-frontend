@@ -1,12 +1,14 @@
-/** Settings > Branding > Website reading: depth 2-10, pages 1-1000, owner only (0025). */
+/** Knowledge > Settings (moved out of Branding, decision 0011) > Website reading: depth 2-10, pages 1-1000, owner only (0025). */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { SETTINGS, renderWithProviders, sessionAs } from "@/test/render";
 
-import BrandingSettingsPage from "./page";
+import KnowledgeSettingsPage from "./page";
+
+vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
 
 const CURRENT = "GET /api/core/v1/tenant/settings";
 const HISTORY = "GET /api/core/v1/tenant/settings/versions";
@@ -27,7 +29,7 @@ describe("Website reading", () => {
       [PATCH]: () => json({ ...NOW, version: 4, crawl: { max_depth: 3, max_pages: 50 } }),
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await readingForm();
 
     const depth = form.getByLabelText(/Depth/);
@@ -64,7 +66,7 @@ describe("Website reading", () => {
       [HISTORY]: noHistory,
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await readingForm();
 
     const input = form.getByLabelText(new RegExp(field));
@@ -76,9 +78,9 @@ describe("Website reading", () => {
     expect(backend.calls(PATCH)).toHaveLength(0);
   });
 
-  it.each(["admin", "agent", "viewer"] as const)("shows a %s the values only", async (role) => {
+  it.each(["admin", "knowledge_editor"] as const)("shows a %s the values only", async (role) => {
     mockFetch({ ...sessionAs(role), [CURRENT]: () => json(NOW), [HISTORY]: noHistory });
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await readingForm();
 
     await waitFor(() =>
@@ -96,7 +98,7 @@ describe("Website reading", () => {
       [HISTORY]: noHistory,
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await readingForm();
     const depth = form.getByLabelText(/Depth/);
 
@@ -117,7 +119,7 @@ describe("Website reading", () => {
       [PATCH]: () => apiError(409, "conflict"),
     });
     const user = userEvent.setup();
-    renderWithProviders(<BrandingSettingsPage />);
+    renderWithProviders(<KnowledgeSettingsPage />);
     const form = await readingForm();
 
     const depth = form.getByLabelText(/Depth/);
@@ -126,5 +128,32 @@ describe("Website reading", () => {
     await user.click(form.getByRole("button", { name: "Save website reading" }));
 
     expect(await form.findByRole("button", { name: "Load the latest version" })).toBeVisible();
+  });
+
+  it("is a Knowledge tab now, not part of Branding (decision 0011)", async () => {
+    mockFetch({ ...sessionAs("owner"), [CURRENT]: () => json(NOW), [HISTORY]: noHistory });
+    renderWithProviders(<KnowledgeSettingsPage />);
+    await readingForm();
+
+    const tabs = within(screen.getByRole("navigation", { name: "Knowledge" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Sources",
+      "Settings",
+    ]);
+    expect(tabs.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/knowledge/settings",
+    );
+    expect(screen.getByRole("form", { name: "Sources in the chat" })).toBeInTheDocument();
+  });
+
+  it("is not for handoff specialists", async () => {
+    mockFetch({ ...sessionAs("agent"), [CURRENT]: () => json(NOW) });
+    renderWithProviders(<KnowledgeSettingsPage />);
+
+    expect(
+      await screen.findByText("Knowledge settings are managed by the owner."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Website reading" })).toBeNull();
   });
 });

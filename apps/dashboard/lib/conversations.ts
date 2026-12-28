@@ -46,7 +46,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
 export const ROLE_LABELS: Record<ChatMessage["role"], string> = {
   user: "Visitor",
   assistant: "Chatbot",
-  agent: "Agent",
+  agent: "Handoff specialist",
   system: "System",
 };
 

@@ -137,11 +137,11 @@ function VersionPreview({ version }: { version: number }) {
       <dl className="grid flex-1 grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="font-medium">Company name</dt>
         <dd>{settings.display_name}</dd>
-        <dt className="font-medium">Chatbot name</dt>
+        <dt className="font-medium">Assistant name</dt>
         <dd>{settings.chatbot_name}</dd>
         <dt className="font-medium">Welcome message</dt>
         <dd>{settings.welcome_message}</dd>
-        <dt className="font-medium">Tagline</dt>
+        <dt className="font-medium">Subtitle</dt>
         <dd>{settings.tagline || "—"}</dd>
         <dt className="font-medium">Languages</dt>
         <dd>

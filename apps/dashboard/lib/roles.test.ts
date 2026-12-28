@@ -4,12 +4,13 @@ import { roleCan } from "./roles";
 
 describe("roleCan (same rules as the backend)", () => {
   it.each([
-    ["owner", true, true, true, true, true, true, true],
-    ["admin", true, true, true, true, true, true, true],
-    ["knowledge_editor", false, true, true, false, true, false, false],
-    ["viewer", false, true, false, false, false, true, false],
-    ["agent", false, false, false, false, false, false, false],
-  ] as const)("%s", (role, keys, view, edit, review, candidates, analytics, forms) => {
+    ["owner", true, true, true, true, true, true],
+    ["admin", true, true, true, true, true, true],
+    ["knowledge_editor", false, true, true, false, true, false],
+    ["agent", false, false, false, false, false, false],
+    // no longer a dashboard role (decision 0011): nothing
+    ["viewer", false, false, false, false, false, false],
+  ] as const)("%s", (role, keys, view, edit, review, candidates, analytics) => {
     expect(roleCan(role, "manageApiKeys")).toBe(keys);
     // website reading limits (crawl, 0025): the owner only
     expect(roleCan(role, "editWebsiteReading")).toBe(role === "owner");
@@ -20,16 +21,15 @@ describe("roleCan (same rules as the backend)", () => {
     expect(roleCan(role, "reviewSources")).toBe(review);
     expect(roleCan(role, "reviewCandidates")).toBe(candidates);
     expect(roleCan(role, "viewAnalytics")).toBe(analytics);
-    expect(roleCan(role, "viewForms")).toBe(true); // every role may look at form templates
-    expect(roleCan(role, "manageForms")).toBe(forms);
+    // Knowledge > Settings: owner, admin and knowledge editors look; only the owner changes
+    expect(roleCan(role, "viewKnowledgeSettings")).toBe(view);
+    expect(roleCan(role, "viewBranding")).toBe(["owner", "admin", "agent"].includes(role));
     expect(roleCan(role, "manageTeam")).toBe(keys); // same roles as API keys: owner, admin
     // chat history: owners, and agents for handoffs
     expect(roleCan(role, "viewConversations")).toBe(role === "owner" || role === "agent");
   });
 
   it("a hidden feature is allowed to nobody, not even the owner (decision 0031)", () => {
-    expect(roleCan("owner", "viewForms", ["forms"])).toBe(false);
-    expect(roleCan("owner", "manageForms", ["forms"])).toBe(false);
     expect(roleCan("owner", "reviewCandidates", ["learned_answers"])).toBe(false);
     expect(roleCan("owner", "viewSources", ["forms", "learned_answers"])).toBe(true);
   });

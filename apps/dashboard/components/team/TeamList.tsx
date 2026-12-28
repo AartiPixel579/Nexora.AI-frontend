@@ -171,6 +171,10 @@ export function TeamList({ users }: { users: User[] }) {
                           {item.label}
                         </option>
                       ))}
+                      {/* An old Viewer keeps the role until changed; never offered (0011) */}
+                      {ROLES.some((item) => item.role === teammate.role) ? null : (
+                        <option value={teammate.role}>{roleLabel(teammate.role)}</option>
+                      )}
                     </select>
                   </label>
                   <Button variant="secondary" onClick={() => setResetting(teammate)}>

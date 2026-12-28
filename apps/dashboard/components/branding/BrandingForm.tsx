@@ -7,10 +7,12 @@
  * "languages". Only the shown fields are sent, always with expected_version, so two
  * people saving at the same time cannot silently overwrite each other (409).
  * Give it key={settings.version}: after a save it starts again from the new version.
+ * Laid out as in the BRD (decision 0011): Identity, Look and Greeting, a preview that stays in
+ * view, and one save bar that stays at the bottom while there are unsaved changes.
  * "Discard changes" puts back what is saved (the live version), without reloading the page;
  * nothing is sent, and the chatbot never saw the unsaved changes.
  */
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 import type { Language, TenantSettings, UpdateTenantSettings } from "@/lib/api";
 import { ApiError, errorMessage, type FieldErrors } from "@/lib/errors";
@@ -194,80 +196,87 @@ export function BrandingForm({
         <div className="flex flex-1 flex-col gap-5">
           {showBranding ? (
             <>
-              <TextField
-                label="Company name shown to visitors"
-                value={draft.display_name}
-                disabled={disabled}
-                maxLength={200}
-                error={fieldErrors.display_name}
-                onChange={(event) => set("display_name", event.target.value)}
-              />
-              <LogoUpload
-                previewUrl={draft.logoPreview}
-                disabled={disabled}
-                onUploaded={(objectKey, previewUrl) =>
-                  setDraft((current) => ({
-                    ...current,
-                    logo_object_key: objectKey,
-                    logoPreview: previewUrl,
-                  }))
-                }
-                onRemove={() =>
-                  setDraft((current) => ({
-                    ...current,
-                    logo_object_key: null,
-                    logoPreview: null,
-                  }))
-                }
-              />
-              {fieldErrors.logo_object_key ? (
-                <p className="text-sm text-red-700">{fieldErrors.logo_object_key}</p>
-              ) : null}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {(Object.keys(COLOR_LABELS) as (keyof typeof COLOR_LABELS)[]).map((key) => (
-                  <ColorField
-                    key={key}
-                    label={COLOR_LABELS[key]}
-                    value={draft.colors[key]}
-                    disabled={disabled}
-                    error={fieldErrors[`colors.${key}`]}
-                    onChange={(value) => set("colors", { ...draft.colors, [key]: value })}
-                  />
-                ))}
-              </div>
-              <TextField
-                label="Chatbot name"
-                value={draft.chatbot_name}
-                disabled={disabled}
-                maxLength={100}
-                error={fieldErrors.chatbot_name}
-                onChange={(event) => set("chatbot_name", event.target.value)}
-              />
-              <div className="flex flex-col gap-1">
-                <label htmlFor="welcome_message" className="text-sm font-medium text-slate-700">
-                  Welcome message
-                </label>
-                <textarea
-                  id="welcome_message"
-                  rows={3}
-                  value={draft.welcome_message}
+              <Section title="Identity" hint="Who visitors are talking to.">
+                <TextField
+                  label="Company name shown to visitors"
+                  value={draft.display_name}
                   disabled={disabled}
-                  maxLength={1000}
-                  onChange={(event) => set("welcome_message", event.target.value)}
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  maxLength={200}
+                  error={fieldErrors.display_name}
+                  onChange={(event) => set("display_name", event.target.value)}
                 />
-                {fieldErrors.welcome_message ? (
-                  <p className="text-sm text-red-700">{fieldErrors.welcome_message}</p>
+                <LogoUpload
+                  previewUrl={draft.logoPreview}
+                  disabled={disabled}
+                  onUploaded={(objectKey, previewUrl) =>
+                    setDraft((current) => ({
+                      ...current,
+                      logo_object_key: objectKey,
+                      logoPreview: previewUrl,
+                    }))
+                  }
+                  onRemove={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      logo_object_key: null,
+                      logoPreview: null,
+                    }))
+                  }
+                />
+                {fieldErrors.logo_object_key ? (
+                  <p className="text-sm text-red-700">{fieldErrors.logo_object_key}</p>
                 ) : null}
-              </div>
-              <TextField
-                label="Tagline (optional)"
-                value={draft.tagline}
-                disabled={disabled}
-                maxLength={200}
-                error={fieldErrors.tagline}
-                onChange={(event) => set("tagline", event.target.value)}
-              />
+              </Section>
+              <Section title="Look" hint="The colours of the chat window on your website.">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {(Object.keys(COLOR_LABELS) as (keyof typeof COLOR_LABELS)[]).map((key) => (
+                    <ColorField
+                      key={key}
+                      label={COLOR_LABELS[key]}
+                      value={draft.colors[key]}
+                      disabled={disabled}
+                      error={fieldErrors[`colors.${key}`]}
+                      onChange={(value) => set("colors", { ...draft.colors, [key]: value })}
+                    />
+                  ))}
+                </div>
+              </Section>
+              <Section title="Greeting" hint="What visitors see when they open the chat.">
+                <TextField
+                  label="Assistant name"
+                  value={draft.chatbot_name}
+                  disabled={disabled}
+                  maxLength={100}
+                  error={fieldErrors.chatbot_name}
+                  onChange={(event) => set("chatbot_name", event.target.value)}
+                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="welcome_message" className="text-sm font-medium text-slate-700">
+                    Welcome message
+                  </label>
+                  <textarea
+                    id="welcome_message"
+                    rows={3}
+                    value={draft.welcome_message}
+                    disabled={disabled}
+                    maxLength={1000}
+                    onChange={(event) => set("welcome_message", event.target.value)}
+                    className="rounded-md border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  />
+                  {fieldErrors.welcome_message ? (
+                    <p className="text-sm text-red-700">{fieldErrors.welcome_message}</p>
+                  ) : null}
+                </div>
+                <TextField
+                  label="Subtitle (optional)"
+                  hint="A short line under the assistant name, for example: Usually replies at once"
+                  value={draft.tagline}
+                  disabled={disabled}
+                  maxLength={200}
+                  error={fieldErrors.tagline}
+                  onChange={(event) => set("tagline", event.target.value)}
+                />
+              </Section>
             </>
           ) : null}
 
@@ -292,8 +301,10 @@ export function BrandingForm({
         </div>
 
         {showBranding ? (
-          <div className="lg:w-80">
-            <p className="mb-3 text-sm font-medium text-slate-700">Preview</p>
+          <div className="lg:sticky lg:top-6 lg:w-80 lg:self-start">
+            <p className="mb-3 text-sm font-semibold text-nx-ink dark:text-[#dceaee]">
+              Live preview
+            </p>
             <ChatPreview
               branding={{
                 display_name: draft.display_name,
@@ -309,7 +320,21 @@ export function BrandingForm({
       </div>
 
       {canEdit ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div
+          className={`flex flex-wrap items-center gap-3 ${
+            changed
+              ? "sticky bottom-0 z-10 -mx-6 -mb-[22px] rounded-b-2xl border-t border-nx-line bg-white/95 px-6 py-3 backdrop-blur dark:border-nx-line-dark dark:bg-nx-card-dark/95"
+              : ""
+          }`}
+        >
+          {changed ? (
+            <span className="mr-auto text-sm font-semibold text-nx-ink dark:text-white">
+              Unsaved changes
+              <span className="ml-2 font-normal text-nx-muted dark:text-[#9fc0c8]">
+                Visitors still see the saved version.
+              </span>
+            </span>
+          ) : null}
           <Button
             type="submit"
             disabled={update.isPending || problems.length > 0 || (!changed && !allowUnchanged)}
@@ -317,17 +342,27 @@ export function BrandingForm({
             {update.isPending ? "Saving…" : submitLabel}
           </Button>
           {changed ? (
-            <>
-              <Button variant="secondary" onClick={discard} disabled={update.isPending}>
-                Discard changes
-              </Button>
-              <span className="text-xs text-slate-500">
-                Not saved yet: visitors still see the saved version.
-              </span>
-            </>
+            <Button variant="secondary" onClick={discard} disabled={update.isPending}>
+              Discard changes
+            </Button>
           ) : null}
         </div>
       ) : null}
     </form>
+  );
+}
+
+/** One part of the editor (Identity, Look, Greeting) with its heading. */
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-5 border-b border-nx-line pb-6 last:border-b-0 last:pb-0 dark:border-nx-line-dark">
+      <legend className="mb-4">
+        <span className="font-display text-[17px] font-semibold text-nx-ink dark:text-white">
+          {title}
+        </span>
+        <span className="mt-0.5 block text-sm text-nx-muted dark:text-[#9fc0c8]">{hint}</span>
+      </legend>
+      {children}
+    </fieldset>
   );
 }

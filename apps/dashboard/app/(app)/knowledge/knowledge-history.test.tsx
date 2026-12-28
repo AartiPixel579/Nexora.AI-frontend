@@ -184,21 +184,25 @@ describe("acknowledgement text", () => {
 
 describe("Knowledge page: versions", () => {
   it("shows who added and approved the newest version, with their role", async () => {
-    mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]) });
+    mockFetch({ ...sessionAs("knowledge_editor"), [LIST]: () => page([source()]) });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(/Added .+ by Asha \(Owner\) · Approved .+ by Asha \(Owner\)/),
     ).toBeInTheDocument();
   });
 
   it("lists every version with its acknowledgement, newest first", async () => {
-    mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]), [VERSIONS]: HISTORY });
+    mockFetch({
+      ...sessionAs("knowledge_editor"),
+      [LIST]: () => page([source()]),
+      [VERSIONS]: HISTORY,
+    });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "History" }));
 
     const dialog = await screen.findByRole("dialog", { name: "History of Help centre" });
@@ -211,13 +215,11 @@ describe("Knowledge page: versions", () => {
       ),
     ).toBeInTheDocument();
     expect(within(first).getByText("https://www.acme.com/old-help")).toBeInTheDocument();
-    // a viewer may look, not ask for another version
-    expect(within(dialog).queryByRole("button", { name: "Make live" })).toBeNull();
   });
 
   it("previews an older version", async () => {
     const backend = mockFetch({
-      ...sessionAs("viewer"),
+      ...sessionAs("knowledge_editor"),
       [LIST]: () => page([source()]),
       [VERSIONS]: HISTORY,
       [PREVIEW]: () =>
@@ -324,7 +326,7 @@ describe("Knowledge page: versions", () => {
     renderWithProviders(<KnowledgePage />);
 
     for (const name of ["Help centre", "Prices"]) {
-      const row = await screen.findByRole("listitem", { name });
+      const row = await screen.findByRole("row", { name });
       await user.click(within(row).getByRole("button", { name: "History" }));
       await screen.findByRole("listitem", { name: "Version 1" });
       expect(screen.queryByRole("button", { name: "Make live" })).toBeNull();
@@ -344,7 +346,7 @@ describe("Knowledge page: versions", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(
         /^Waiting for approval · Ravi \(Knowledge editor\) asked .+ to make version 1 live again: "Version 2 has wrong prices"$/,
@@ -373,7 +375,7 @@ describe("Knowledge page: versions", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Reject request" }));
     const dialog = screen.getByRole("dialog", { name: "Reject this request?" });
     expect(dialog).toHaveTextContent("delete this source");
@@ -393,7 +395,7 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(within(row).getByText(/^Waiting for approval/)).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Approve request" })).toBeNull();
   });
@@ -411,7 +413,7 @@ describe("Knowledge page: versions", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     await user.click(within(row).getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: 'Ask to delete "Help centre"?' });
     expect(dialog).toHaveTextContent("An owner or admin must approve this first");
@@ -449,7 +451,7 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(within(row).getByText("Deleted", { selector: "span" })).toBeInTheDocument();
     expect(
       within(row).getByText(
@@ -484,7 +486,7 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(within(row).getByText("Deleting", { selector: "span" })).toBeInTheDocument();
     expect(
       within(row).getByText(/^Being deleted: the chatbot no longer uses it/),
@@ -518,7 +520,7 @@ describe("Knowledge page: versions", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(
         /^Can be restored until .+ \(13 days left\)\. After that it is removed permanently\.$/,
@@ -555,7 +557,7 @@ describe("Knowledge page: versions", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(/to restore this deleted source: "Still sold"$/),
     ).toBeInTheDocument();
@@ -585,29 +587,16 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(/^Cannot be restored\. It is removed permanently on /),
     ).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
   });
 
-  it("viewers see the restore date but cannot ask", async () => {
-    mockFetch({
-      ...sessionAs("viewer"),
-      [LIST]: () =>
-        page([source({ status: "deleted", removed_after: inDays(5), can_restore: true })]),
-    });
-    renderWithProviders(<KnowledgePage />);
-
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
-    expect(within(row).getByText(/^Can be restored until/)).toBeInTheDocument();
-    expect(within(row).queryByRole("button", { name: "Restore" })).toBeNull();
-  });
-
   it("a rejected request says who rejected it and why", async () => {
     mockFetch({
-      ...sessionAs("viewer"),
+      ...sessionAs("knowledge_editor"),
       [LIST]: () =>
         page([
           source({
@@ -622,7 +611,7 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Help centre" });
+    const row = await screen.findByRole("row", { name: "Help centre" });
     expect(
       within(row).getByText(/^Request rejected .+ by Meera \(Admin\): "Prices are right" · /),
     ).toBeInTheDocument();
@@ -635,12 +624,16 @@ describe("Knowledge page: versions", () => {
     });
     renderWithProviders(<KnowledgePage />);
 
-    const row = await screen.findByRole("listitem", { name: "Reset password" });
+    const row = await screen.findByRole("row", { name: "Reset password" });
     expect(within(row).queryByRole("button", { name: "History" })).toBeNull();
   });
 
   it("closes the history with Escape", async () => {
-    mockFetch({ ...sessionAs("viewer"), [LIST]: () => page([source()]), [VERSIONS]: HISTORY });
+    mockFetch({
+      ...sessionAs("knowledge_editor"),
+      [LIST]: () => page([source()]),
+      [VERSIONS]: HISTORY,
+    });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 

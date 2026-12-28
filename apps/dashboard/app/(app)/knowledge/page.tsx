@@ -6,10 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 
 import { AddSourceForm } from "@/components/knowledge/AddSourceForm";
+import { KnowledgeTabs } from "@/components/knowledge/KnowledgeTabs";
 import { SourceList } from "@/components/knowledge/SourceList";
 import { STATUS_INFO } from "@/components/knowledge/StatusBadge";
 import { Pagination } from "@/components/Pagination";
-import { Button, Card, FormMessage, Spinner } from "@/components/ui";
+import { Button, Card, FormMessage, PageHeader, Spinner } from "@/components/ui";
 import { PAGE_SIZE, type KnowledgeSourceStatus, type KnowledgeSourceType } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { isMoving, useSources } from "@/lib/knowledge";
@@ -61,28 +62,30 @@ function Knowledge({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Knowledge</h1>
-          <p className="text-slate-600">
-            Websites and documents your chatbot answers from. New sources and new versions wait for
-            an owner or admin to approve them.
-          </p>
-          {canReviewCandidates ? (
-            <Link
-              href="/knowledge/candidates"
-              className="text-sm font-medium text-indigo-700 hover:underline"
-            >
-              Review answers offered by agents
-            </Link>
-          ) : null}
-        </div>
-        {canEdit && !adding ? (
-          <Button className="shrink-0" onClick={() => setAdding(true)}>
-            Add source
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        title="Knowledge"
+        description={
+          <>
+            Websites and documents your assistant answers from. New sources and new versions wait
+            for an owner or admin to approve them.
+            {canReviewCandidates ? (
+              <>
+                {" "}
+                <Link
+                  href="/knowledge/candidates"
+                  className="font-medium text-nx-teal hover:underline dark:text-nx-cyan"
+                >
+                  Review answers offered by handoff specialists
+                </Link>
+              </>
+            ) : null}
+          </>
+        }
+        actions={
+          canEdit && !adding ? <Button onClick={() => setAdding(true)}>Add source</Button> : null
+        }
+      />
+      <KnowledgeTabs />
 
       {added ? (
         <FormMessage kind="success">
@@ -108,7 +111,9 @@ function Knowledge({
 
       <div className="flex flex-wrap items-end gap-4 text-sm">
         <div className="flex flex-col gap-1">
-          <label htmlFor={statusId}>Status</label>
+          <label htmlFor={statusId} className="font-semibold">
+            Status
+          </label>
           <select
             id={statusId}
             value={status}
@@ -116,7 +121,7 @@ function Knowledge({
               setStatus(event.target.value as KnowledgeSourceStatus | "");
               setPage(1);
             }}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
           >
             <option value="">All</option>
             {(Object.keys(STATUS_INFO) as KnowledgeSourceStatus[]).map((value) => (
@@ -127,7 +132,9 @@ function Knowledge({
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={typeId}>Type</label>
+          <label htmlFor={typeId} className="font-semibold">
+            Type
+          </label>
           <select
             id={typeId}
             value={type}
@@ -135,7 +142,7 @@ function Knowledge({
               setType(event.target.value as KnowledgeSourceType | "");
               setPage(1);
             }}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
           >
             <option value="">All</option>
             <option value="url">Websites</option>

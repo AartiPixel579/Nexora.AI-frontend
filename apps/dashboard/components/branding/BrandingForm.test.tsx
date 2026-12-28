@@ -22,8 +22,8 @@ describe("BrandingForm", () => {
     const user = userEvent.setup();
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
 
-    await user.clear(screen.getByLabelText("Chatbot name"));
-    await user.type(screen.getByLabelText("Chatbot name"), "Acme Bot");
+    await user.clear(screen.getByLabelText("Assistant name"));
+    await user.type(screen.getByLabelText("Assistant name"), "Acme Bot");
     await user.clear(screen.getByLabelText("Welcome message"));
     await user.type(screen.getByLabelText("Welcome message"), "Namaste!");
 
@@ -41,8 +41,8 @@ describe("BrandingForm", () => {
       <BrandingForm settings={SETTINGS} canEdit sections={["branding"]} onSaved={onSaved} />,
     );
 
-    await user.clear(screen.getByLabelText("Chatbot name"));
-    await user.type(screen.getByLabelText("Chatbot name"), "Acme Bot");
+    await user.clear(screen.getByLabelText("Assistant name"));
+    await user.type(screen.getByLabelText("Assistant name"), "Acme Bot");
     await user.clear(screen.getByLabelText("Main colour"));
     await user.type(screen.getByLabelText("Main colour"), "#DC2626");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -69,7 +69,7 @@ describe("BrandingForm", () => {
       <BrandingForm settings={SETTINGS} canEdit sections={["branding"]} onReload={onReload} />,
     );
 
-    await user.type(screen.getByLabelText("Tagline (optional)"), "Fast answers");
+    await user.type(screen.getByLabelText("Subtitle (optional)"), "Fast answers");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/someone else changed/i);
@@ -85,7 +85,7 @@ describe("BrandingForm", () => {
     const user = userEvent.setup();
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
 
-    await user.type(screen.getByLabelText("Tagline (optional)"), "x");
+    await user.type(screen.getByLabelText("Subtitle (optional)"), "x");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Server says no.")).toBeInTheDocument();
@@ -163,16 +163,16 @@ describe("BrandingForm", () => {
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding", "languages"]} />);
     expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull(); // nothing yet
 
-    await user.clear(screen.getByLabelText("Chatbot name"));
-    await user.type(screen.getByLabelText("Chatbot name"), "Not this one");
+    await user.clear(screen.getByLabelText("Assistant name"));
+    await user.type(screen.getByLabelText("Assistant name"), "Not this one");
     await user.clear(screen.getByLabelText("Main colour"));
     await user.type(screen.getByLabelText("Main colour"), "#000000");
     await user.click(screen.getByLabelText(/^Hindi/));
-    expect(screen.getByText("Not saved yet: visitors still see the saved version.")).toBeVisible();
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
 
-    expect(screen.getByLabelText("Chatbot name")).toHaveValue(SETTINGS.chatbot_name);
+    expect(screen.getByLabelText("Assistant name")).toHaveValue(SETTINGS.chatbot_name);
     expect(screen.getByLabelText("Main colour")).toHaveValue(SETTINGS.colors.primary);
     expect(screen.getByLabelText(/^Hindi/)).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -186,9 +186,23 @@ describe("BrandingForm", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(/only an owner or admin/i);
-    expect(screen.getByLabelText("Chatbot name")).toBeDisabled();
+    expect(screen.getByLabelText("Assistant name")).toBeDisabled();
     expect(screen.getByLabelText(/^Hindi/)).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("groups the editor as Identity, Look and Greeting with BRD names (decision 0011)", () => {
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
+
+    const identity = screen.getByRole("group", { name: /^Identity/ });
+    expect(within(identity).getByLabelText("Logo")).toBeInTheDocument();
+    const look = screen.getByRole("group", { name: /^Look/ });
+    expect(within(look).getByLabelText("Main colour")).toBeInTheDocument();
+    const greeting = screen.getByRole("group", { name: /^Greeting/ });
+    expect(within(greeting).getByLabelText("Assistant name")).toBeInTheDocument();
+    expect(within(greeting).getByLabelText("Subtitle (optional)")).toBeInTheDocument();
+    // the save bar shows up only once something changed
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
   });
 
   it("refuses a logo that is too large before uploading anything", async () => {

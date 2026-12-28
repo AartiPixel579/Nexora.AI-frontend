@@ -3,7 +3,7 @@
 Frontend for the Nexora.AI multi-tenant AI chatbot platform:
 
 - **Dashboard** (`apps/dashboard`, port 3000): for client companies — login, onboarding, branding,
-  API keys, knowledge sources, reviews, forms, analytics
+  install (API keys), knowledge sources and their settings, reviews, analytics, team
 - **Widget** (`apps/widget`, port 3001): the chat widget and its test page
 
 Stack: Next.js 16 + React 19 + TypeScript + Tailwind CSS 4, Node.js 22.

@@ -11,7 +11,7 @@ describe("team rules (same as the backend)", () => {
   it("only an owner may give the owner role", () => {
     expect(rolesYouCanGive("owner")).toContain("owner");
     expect(rolesYouCanGive("admin")).not.toContain("owner");
-    expect(rolesYouCanGive("admin")).toEqual(["admin", "knowledge_editor", "agent", "viewer"]);
+    expect(rolesYouCanGive("admin")).toEqual(["admin", "knowledge_editor", "agent"]);
   });
 
   it("never yourself, never a deactivated teammate, owners only by owners", () => {
@@ -25,6 +25,8 @@ describe("team rules (same as the backend)", () => {
 
   it("labels roles in plain words", () => {
     expect(roleLabel("knowledge_editor")).toBe("Knowledge editor");
+    expect(roleLabel("agent")).toBe("Handoff specialist"); // decision 0011
+    expect(roleLabel("viewer")).toBe("Viewer (no longer used)");
   });
 
   it("shows the backend's own text for its rules (409)", () => {
