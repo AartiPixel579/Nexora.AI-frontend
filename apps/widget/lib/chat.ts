@@ -18,6 +18,8 @@ export type WidgetConfig = {
   chatbot_name: string;
   welcome_message: string;
   tagline: string | null;
+  /** Up to 3 chips under the welcome message (backend decision 0036); older backends: none */
+  suggested_questions?: string[];
   languages: string[];
   default_language: string;
   /** human_handoff: "Talk to the team" is offered (core switches it off while hidden) */

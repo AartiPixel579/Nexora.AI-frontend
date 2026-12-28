@@ -181,7 +181,8 @@ export function SourceHistory({
                       ) : null}
                       {restorable && !item.is_active ? (
                         <Button variant="secondary" onClick={() => setRestoring(item)}>
-                          Make live
+                          {/* The newest one did not go live (it failed): it is read again */}
+                          {item.is_newest ? "Read again" : "Make live"}
                         </Button>
                       ) : null}
                     </div>
@@ -205,7 +206,11 @@ export function SourceHistory({
 
       {restoring ? (
         <ConfirmDialog
-          title={`Make version ${restoring.version} live again?`}
+          title={
+            restoring.is_newest
+              ? `Read version ${restoring.version} again?`
+              : `Make version ${restoring.version} live again?`
+          }
           confirmLabel="Send request"
           busy={ask.isPending}
           confirmDisabled={!reason.trim()}

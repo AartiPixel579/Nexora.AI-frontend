@@ -12,10 +12,11 @@
  * "Discard changes" puts back what is saved (the live version), without reloading the page;
  * nothing is sent, and the chatbot never saw the unsaved changes.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 import type { Language, TenantSettings, UpdateTenantSettings } from "@/lib/api";
 import { ApiError, errorMessage, type FieldErrors } from "@/lib/errors";
+import { deriveColors, textContrastPasses, themeOf, type Theme } from "@/lib/brand-colors";
 import { useUpdateSettings } from "@/lib/settings";
 
 import { Button, FormMessage, TextField } from "../ui";
@@ -31,12 +32,24 @@ export type BrandingSection = "branding" | "languages";
  * onboarding. */
 export const LANGUAGES_SHOWN = false;
 
-const COLOR_LABELS = {
-  primary: "Main colour",
+/** "Advanced colours": the three worked out from the brand colour and theme (0014) */
+const ADVANCED_LABELS = {
   secondary: "Message bubble colour",
   background: "Background colour",
   text: "Text colour",
 } as const;
+
+/** What "Reset to defaults" puts back in the form (the backend's defaults; nothing is saved
+ * until "Save and publish"). The company name and logo stay. */
+const DEFAULT_GREETING = {
+  chatbot_name: "Assistant",
+  welcome_message: "Hi! How can I help you today?",
+  tagline: "",
+  suggested_questions: [] as string[],
+};
+const DEFAULT_BRAND = "#4F46E5";
+
+export const MAX_SUGGESTED = 3;
 
 type Draft = {
   display_name: string;
@@ -44,6 +57,8 @@ type Draft = {
   chatbot_name: string;
   welcome_message: string;
   tagline: string;
+  /** Up to 3 chips under the welcome message (backend decision 0036) */
+  suggested_questions: string[];
   languages: Language[];
   /** "" while no language is ticked (the form then cannot be saved) */
   default_language: Language | "";
@@ -59,6 +74,7 @@ function draftFrom(settings: TenantSettings): Draft {
     chatbot_name: settings.chatbot_name,
     welcome_message: settings.welcome_message,
     tagline: settings.tagline ?? "",
+    suggested_questions: [...(settings.suggested_questions ?? [])],
     languages: [...settings.languages],
     default_language: settings.default_language,
     logo_object_key: undefined,
@@ -79,6 +95,9 @@ export function buildChange(
     change.chatbot_name = draft.chatbot_name.trim();
     change.welcome_message = draft.welcome_message.trim();
     change.tagline = draft.tagline.trim() || null;
+    change.suggested_questions = draft.suggested_questions
+      .map((question) => question.trim())
+      .filter(Boolean);
     if (draft.logo_object_key !== undefined) change.logo_object_key = draft.logo_object_key;
   }
   if (sections.includes("languages")) {
@@ -99,6 +118,8 @@ type Props = {
   onReload?: () => void;
   /** Onboarding: "continue" also works without changes (nothing is saved then) */
   allowUnchanged?: boolean;
+  /** Settings > Branding: "Reset to defaults" (puts them in the form; saved on publish) */
+  allowReset?: boolean;
 };
 
 export function BrandingForm({
@@ -109,6 +130,7 @@ export function BrandingForm({
   onSaved,
   onReload,
   allowUnchanged = false,
+  allowReset = false,
 }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(settings));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -130,6 +152,8 @@ export function BrandingForm({
     if (!draft.chatbot_name.trim()) problems.push("chatbot_name");
     if (Object.values(draft.colors).some((color) => !HEX_COLOR.test(color)))
       problems.push("colors");
+    const questions = draft.suggested_questions.map((question) => question.trim().toLowerCase());
+    if (new Set(questions).size !== questions.length) problems.push("suggested_questions");
   }
   if (showLanguages) {
     if (draft.languages.length === 0) problems.push("languages");
@@ -146,6 +170,24 @@ export function BrandingForm({
   function set<K extends keyof Draft>(field: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [field]: value }));
   }
+
+  /** Brand colour or theme changed: the other colours follow (0014) */
+  function setLook(brand: string, theme: Theme) {
+    set(
+      "colors",
+      HEX_COLOR.test(brand) ? deriveColors(brand, theme) : { ...draft.colors, primary: brand },
+    );
+  }
+
+  function resetToDefaults() {
+    setDraft((current) => ({
+      ...current,
+      ...DEFAULT_GREETING,
+      colors: deriveColors(DEFAULT_BRAND, "light"),
+    }));
+  }
+
+  const theme = themeOf(draft.colors);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -228,18 +270,76 @@ export function BrandingForm({
                 ) : null}
               </Section>
               <Section title="Look" hint="The colours of the chat window on your website.">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {(Object.keys(COLOR_LABELS) as (keyof typeof COLOR_LABELS)[]).map((key) => (
-                    <ColorField
-                      key={key}
-                      label={COLOR_LABELS[key]}
-                      value={draft.colors[key]}
-                      disabled={disabled}
-                      error={fieldErrors[`colors.${key}`]}
-                      onChange={(value) => set("colors", { ...draft.colors, [key]: value })}
-                    />
-                  ))}
-                </div>
+                <ColorField
+                  label="Brand colour"
+                  value={draft.colors.primary}
+                  disabled={disabled}
+                  error={fieldErrors["colors.primary"]}
+                  onChange={(value) => setLook(value, theme ?? "light")}
+                />
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className="mb-1.5 text-[13px] font-semibold text-nx-ink dark:text-[#dceaee]">
+                    Theme
+                  </legend>
+                  <div className="flex gap-2">
+                    {(["light", "dark"] as const).map((option) => (
+                      <label
+                        key={option}
+                        className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-[10px] border px-4 text-sm font-semibold ${
+                          theme === option
+                            ? "border-nx-teal bg-nx-tint text-nx-teal dark:border-nx-cyan dark:bg-[#16424d] dark:text-nx-cyan"
+                            : "border-nx-field text-nx-ink dark:border-[#2a4b55] dark:text-[#e6f0f3]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="theme"
+                          className="sr-only"
+                          checked={theme === option}
+                          disabled={disabled}
+                          onChange={() => setLook(draft.colors.primary, option)}
+                        />
+                        {option === "light" ? "Light" : "Dark"}
+                      </label>
+                    ))}
+                  </div>
+                  {theme === null ? (
+                    <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                      Your own colours (changed under Advanced colours).
+                    </p>
+                  ) : null}
+                </fieldset>
+                {Object.values(draft.colors).every((color) => HEX_COLOR.test(color)) ? (
+                  textContrastPasses(draft.colors) ? (
+                    <p className="text-sm text-green-700 dark:text-green-300">
+                      ✓ Text contrast passes
+                    </p>
+                  ) : (
+                    <p className="text-sm text-amber-800 dark:text-amber-300">
+                      Text may be hard to read on this background. Choose the other theme or change
+                      the colours.
+                    </p>
+                  )
+                ) : null}
+                <details className="rounded-xl border border-nx-line px-4 py-3 dark:border-nx-line-dark">
+                  <summary className="cursor-pointer text-sm font-semibold text-nx-ink dark:text-white">
+                    Advanced colours: bubble, background, text
+                  </summary>
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {(Object.keys(ADVANCED_LABELS) as (keyof typeof ADVANCED_LABELS)[]).map(
+                      (key) => (
+                        <ColorField
+                          key={key}
+                          label={ADVANCED_LABELS[key]}
+                          value={draft.colors[key]}
+                          disabled={disabled}
+                          error={fieldErrors[`colors.${key}`]}
+                          onChange={(value) => set("colors", { ...draft.colors, [key]: value })}
+                        />
+                      ),
+                    )}
+                  </div>
+                </details>
               </Section>
               <Section title="Greeting" hint="What visitors see when they open the chat.">
                 <TextField
@@ -276,6 +376,12 @@ export function BrandingForm({
                   error={fieldErrors.tagline}
                   onChange={(event) => set("tagline", event.target.value)}
                 />
+                <SuggestedQuestions
+                  questions={draft.suggested_questions}
+                  disabled={disabled}
+                  error={fieldErrors.suggested_questions}
+                  onChange={(questions) => set("suggested_questions", questions)}
+                />
               </Section>
             </>
           ) : null}
@@ -306,11 +412,14 @@ export function BrandingForm({
               Live preview
             </p>
             <ChatPreview
+              toggle
               branding={{
                 display_name: draft.display_name,
                 chatbot_name: draft.chatbot_name,
                 welcome_message: draft.welcome_message,
                 tagline: draft.tagline || null,
+                suggested_questions: draft.suggested_questions.filter((item) => item.trim()),
+                languages: draft.languages,
                 colors: draft.colors,
                 logoUrl: draft.logoPreview,
               }}
@@ -346,6 +455,11 @@ export function BrandingForm({
               Discard changes
             </Button>
           ) : null}
+          {allowReset ? (
+            <Button variant="secondary" onClick={resetToDefaults} disabled={update.isPending}>
+              Reset to defaults
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </form>
@@ -364,5 +478,93 @@ function Section({ title, hint, children }: { title: string; hint: string; child
       </legend>
       {children}
     </fieldset>
+  );
+}
+
+/** Branding > Greeting > Suggested questions (backend decision 0036): up to 3 chips. */
+function SuggestedQuestions({
+  questions,
+  disabled,
+  error,
+  onChange,
+}: {
+  questions: string[];
+  disabled: boolean;
+  error?: string;
+  onChange: (questions: string[]) => void;
+}) {
+  const [next, setNext] = useState("");
+  const inputId = useId();
+  const text = next.trim();
+  const duplicate = questions.some((item) => item.trim().toLowerCase() === text.toLowerCase());
+  const canAdd = text !== "" && !duplicate && questions.length < MAX_SUGGESTED;
+
+  function add() {
+    if (!canAdd) return;
+    onChange([...questions, text]);
+    setNext("");
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        htmlFor={inputId}
+        className="text-[13px] font-semibold text-nx-ink dark:text-[#dceaee]"
+      >
+        Suggested questions{" "}
+        <span className="font-normal text-nx-muted dark:text-[#9fc0c8]">
+          Up to {MAX_SUGGESTED}, shown under the welcome
+        </span>
+      </label>
+      {questions.length > 0 ? (
+        <ul aria-label="Suggested questions" className="flex flex-wrap gap-2">
+          {questions.map((question, index) => (
+            <li
+              key={`${question}-${index}`}
+              className="flex items-center gap-1 rounded-full border border-nx-field bg-nx-page py-1 pr-1 pl-3 text-sm dark:border-[#2a4b55] dark:bg-[#0d222a]"
+            >
+              {question}
+              {!disabled ? (
+                <button
+                  type="button"
+                  aria-label={`Remove "${question}"`}
+                  onClick={() => onChange(questions.filter((_, at) => at !== index))}
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-nx-muted hover:bg-white hover:text-nx-ink dark:hover:bg-white/10"
+                >
+                  ×
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!disabled && questions.length < MAX_SUGGESTED ? (
+        <div className="flex gap-2">
+          <input
+            id={inputId}
+            value={next}
+            maxLength={100}
+            placeholder="For example: What does it cost?"
+            onChange={(event) => setNext(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault(); // add the question, do not submit the form
+                add();
+              }
+            }}
+            className="min-h-11 flex-1 rounded-[10px] border border-nx-field bg-white px-3 py-2.5 text-sm text-nx-ink focus:border-nx-teal focus:ring-2 focus:ring-nx-teal/25 focus:outline-none dark:border-[#2a4b55] dark:bg-nx-navy dark:text-[#e6f0f3]"
+          />
+          <Button variant="secondary" onClick={add} disabled={!canAdd}>
+            + Add question
+          </Button>
+        </div>
+      ) : null}
+      {duplicate && text ? (
+        <p className="text-sm text-amber-800 dark:text-amber-300">
+          This question is already there.
+        </p>
+      ) : null}
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+    </div>
   );
 }

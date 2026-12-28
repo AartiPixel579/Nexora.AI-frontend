@@ -8,7 +8,7 @@ import { Pagination } from "@/components/Pagination";
 import { AddTeammateForm } from "@/components/team/AddTeammateForm";
 import { QueryTypes } from "@/components/team/QueryTypes";
 import { TeamList } from "@/components/team/TeamList";
-import { Button, Card, FormMessage, Spinner } from "@/components/ui";
+import { Button, Card, FormMessage, PageHeader, Spinner } from "@/components/ui";
 import { PAGE_SIZE } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { usePermissions } from "@/lib/roles";
@@ -37,25 +37,26 @@ function Team() {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Team</h1>
-          <p className="text-slate-600">
-            Everyone who can log in to this dashboard. Each role decides what a person may do.
-          </p>
-        </div>
-        {!adding ? (
-          <Button
-            className="shrink-0"
-            onClick={() => {
-              setAdded(null);
-              setAdding(true);
-            }}
-          >
-            Add teammate
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        title={can("manageQueryTypes") ? "Team and query types" : "Team"}
+        description={
+          can("manageQueryTypes")
+            ? "Who can sign in, what they can do, and who answers which kind of question."
+            : "Who can sign in and what they can do."
+        }
+        actions={
+          !adding ? (
+            <Button
+              onClick={() => {
+                setAdded(null);
+                setAdding(true);
+              }}
+            >
+              Add teammate
+            </Button>
+          ) : null
+        }
+      />
 
       {added ? (
         <FormMessage kind="success">
@@ -75,17 +76,22 @@ function Team() {
         </Card>
       ) : null}
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={showDeactivated}
-          onChange={(event) => {
-            setShowDeactivated(event.target.checked);
-            setPage(1);
-          }}
-        />
-        Show deactivated teammates
-      </label>
+      {can("manageQueryTypes") ? <QueryTypes /> : null}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold text-nx-ink dark:text-white">Team</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={showDeactivated}
+            onChange={(event) => {
+              setShowDeactivated(event.target.checked);
+              setPage(1);
+            }}
+          />
+          Show deactivated teammates
+        </label>
+      </div>
 
       {team.isPending ? <Spinner /> : null}
       {team.isError ? <FormMessage kind="error">{errorMessage(team.error)}</FormMessage> : null}
@@ -96,14 +102,12 @@ function Team() {
         </>
       ) : null}
 
-      {can("manageQueryTypes") ? <QueryTypes /> : null}
-
-      <Card title="What each role can do">
-        <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+      <Card title="Roles">
+        <dl className="grid gap-3 text-sm sm:grid-cols-[11rem_1fr]">
           {ROLES.filter((item) => shownRoles.includes(item.role)).map((item) => (
             <div key={item.role} className="contents">
-              <dt className="font-medium">{item.label}</dt>
-              <dd className="text-slate-600">{item.can}</dd>
+              <dt className="font-semibold text-nx-ink dark:text-white">{item.label}</dt>
+              <dd className="text-nx-muted dark:text-[#9fc0c8]">{item.can}</dd>
             </div>
           ))}
         </dl>

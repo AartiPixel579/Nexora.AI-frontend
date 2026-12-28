@@ -36,6 +36,7 @@ export const SETTINGS: TenantSettings = {
   chatbot_name: "Assistant",
   welcome_message: "Hi! How can we help?",
   tagline: null,
+  suggested_questions: [],
   languages: ["en"],
   default_language: "en",
   enabled_features: { voice: false, forms: false, human_handoff: false, learning: false },

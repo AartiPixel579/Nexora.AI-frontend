@@ -355,4 +355,63 @@ describe("ChatWindow", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(api.calls(START)).toHaveLength(0);
   });
+
+  it("sends a suggested question when it is tapped, then hides the chips (0036)", async () => {
+    const api = backend({
+      [CONFIG]: () =>
+        json({ ...config, suggested_questions: ["What are your fees?", "Open hours?"] }),
+      [START]: () => started(),
+      [SEND]: () =>
+        json({
+          user_message: message("user", "What are your fees?"),
+          answer: message("assistant", "Our fees are on the pricing page."),
+          escalated: false,
+        }),
+    });
+    const user = userEvent.setup();
+    render(<ChatWindow publishableKey={KEY} />);
+
+    const chips = await screen.findByRole("list", { name: "Suggested questions" });
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["What are your fees?", "Open hours?"]);
+    await user.click(within(chips).getByRole("button", { name: "What are your fees?" }));
+
+    expect(await screen.findByText("Our fees are on the pricing page.")).toBeInTheDocument();
+    expect(await api.calls(SEND)[0].json()).toMatchObject({ content: "What are your fees?" });
+    expect(screen.queryByRole("list", { name: "Suggested questions" })).not.toBeInTheDocument();
+  });
+
+  it("shows no chips when the company has none (older backends too)", async () => {
+    backend({ [CONFIG]: () => json(config) });
+    render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+
+    expect(screen.queryByRole("list", { name: "Suggested questions" })).not.toBeInTheDocument();
+  });
+
+  it("tells visitors which languages they can write in", async () => {
+    backend({
+      [CONFIG]: () => json({ ...config, languages: ["en", "hi", "es", "fr", "de"] }),
+    });
+    const user = userEvent.setup();
+    render(<ChatWindow publishableKey={KEY} />);
+
+    const badge = await screen.findByRole("button", {
+      name: "Languages: English, हिन्दी, Español, Français, Deutsch",
+    });
+    expect(badge).toHaveTextContent("EN · HI · ES · FR · DE");
+    await user.click(badge);
+    expect(screen.getByRole("note")).toHaveTextContent("I reply in the same one.");
+  });
+
+  it("shows no language badge for a single language", async () => {
+    backend({ [CONFIG]: () => json({ ...config, languages: ["en"] }) });
+    render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+
+    expect(screen.queryByRole("button", { name: /^Languages:/ })).not.toBeInTheDocument();
+  });
 });
