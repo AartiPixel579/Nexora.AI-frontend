@@ -1086,8 +1086,8 @@ export interface paths {
         /**
          * List tickets (human handoff; the Handoff inbox)
          * @description Roles: owner, admin, agent, viewer. An agent ("Handoff specialist") sees only tickets of
-         *     the query types they are a specialist of, or assigned to them (decision 0035); others
-         *     answer 404 on the detail endpoints. Newest first.
+         *     the query types they are a specialist of, assigned to them, or from before decision
+         *     0035 (no query type); others answer 404 on the detail endpoints. Newest first.
          */
         get: operations["tickets_list"];
         put?: never;
@@ -2448,7 +2448,8 @@ export interface components {
         };
         TicketSuggestionRequest: {
             summary: string;
-            suggested_reply: string;
+            /** @description Optional (decision 0035 sends only the summary). */
+            suggested_reply?: string | null;
         };
         QueryTypeRef: {
             /** Format: uuid */

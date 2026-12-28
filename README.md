@@ -110,6 +110,16 @@ npm run api:types
 - A learned answer becomes searchable once the ingestion worker has processed it (B16).
 - Details: [`docs/decisions/0004-learned-answers-review.md`](docs/decisions/0004-learned-answers-review.md).
 
+## Handing chats to a person (dashboard)
+
+- **Team > Query types** (owners, admins): the kinds of questions the assistant hands over
+  ("Billing", "Technical") and their specialists (owners and Handoff specialists). "General"
+  catches everything else and cannot be deleted.
+- **Available switch** (top bar; owners and Handoff specialists): new handed-over chats come
+  to you only while it is on and the dashboard is open (it checks in every 30 seconds).
+- Hidden while `human_handoff` is in core's `HIDDEN_FEATURES`.
+- Details: [`docs/decisions/0013-query-types-available-handoff-inbox.md`](docs/decisions/0013-query-types-available-handoff-inbox.md).
+
 ## How we work
 
 - `main` is protected: every change goes through a pull request with 1 approval and a green `ci-passed`.

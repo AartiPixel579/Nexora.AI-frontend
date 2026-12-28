@@ -25,6 +25,7 @@ export const OWNER = {
   must_change_password: false,
   hidden_features: [] as HiddenFeature[],
   tenant: { id: "22222222-2222-2222-2222-222222222222", name: "Acme" },
+  available: false, // the "Available" switch for handed-over chats (decision 0035)
 };
 
 export const SETTINGS: TenantSettings = {

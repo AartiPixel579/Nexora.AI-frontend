@@ -35,6 +35,9 @@ export type CandidateStatus = CoreSchemas["CandidateStatus"];
 export type AnalyticsSummary = CoreSchemas["AnalyticsSummary"];
 export type UnansweredQuestion = CoreSchemas["UnansweredQuestion"];
 export type Usage = CoreSchemas["Usage"];
+/** Query types and their specialists (decision 0035) */
+export type QueryType = CoreSchemas["QueryType"];
+export type Specialist = CoreSchemas["Specialist"];
 export type UsageMetric = CoreSchemas["UsageMetric"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */
