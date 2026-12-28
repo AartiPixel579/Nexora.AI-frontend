@@ -7,6 +7,10 @@
  * The conversation starts with the first question; it is kept in the tab (sessionStorage),
  * so a reload keeps it. An expired conversation token simply starts a new conversation.
  *
+ * A person in the chat (backend decision 0035): when the assistant hands over, or the visitor
+ * presses "Talk to the team", the widget looks for new messages every 3 seconds ("Priya has
+ * joined the chat.", her replies, "Priya has left the chat.") until the person has left.
+ *
  * The visitor's own messages are shown as they typed them. The server saves and uses only
  * the masked text ("give me <PERSON_1> profile", decision 0009); showing that back to the
  * person who wrote it helps nobody. Their own words stay in their own tab only.
@@ -15,7 +19,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
   ChatError,
+  LIVE_EVERY_MS,
+  askForPerson,
+  conversationStatus,
   loadConfig,
+  newerMessages,
   saved,
   sendMessage,
   startConversation,
@@ -37,6 +45,9 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A person from the team has (or is about to get) this chat: look for new messages
+  const [withPerson, setWithPerson] = useState(false);
+  const [asking, setAsking] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,6 +60,7 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
         if (previous) {
           setConversation(previous.conversation);
           setMessages(previous.messages);
+          setWithPerson(previous.withPerson === true);
         }
         setConfig(loaded);
       })
@@ -71,6 +83,50 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [messages, sending]);
+
+  // The latest messages for the poll (without restarting it on every message)
+  const latest = useRef<ChatMessage[]>(messages);
+  useEffect(() => {
+    latest.current = messages;
+  }, [messages]);
+
+  // Keep the conversation in the tab (a reload keeps it, and keeps looking for replies)
+  useEffect(() => {
+    if (conversation) saved.set(publishableKey, { conversation, messages, withPerson });
+  }, [publishableKey, conversation, messages, withPerson]);
+
+  // While a person has the chat: new messages every 3 seconds; after a system message
+  // ("… has left the chat.") ask whether the person is still there
+  useEffect(() => {
+    if (!withPerson || !conversation) return;
+    let active = true;
+    let busy = false;
+    async function look() {
+      if (busy || !conversation) return;
+      busy = true;
+      try {
+        const after = lastServerTime(latest.current);
+        if (!after) return;
+        const found = await newerMessages(publishableKey, conversation, after);
+        if (!active || found.length === 0) return;
+        setMessages((list) => mergeMessages(list, found));
+        if (found.some((message) => message.role === "system")) {
+          const status = await conversationStatus(publishableKey, conversation);
+          if (active && status !== "handed_off") setWithPerson(false);
+        }
+      } catch {
+        // a missed look is fine: the next one asks again
+      } finally {
+        busy = false;
+      }
+    }
+    void look();
+    const timer = window.setInterval(() => void look(), LIVE_EVERY_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [withPerson, conversation, publishableKey]);
 
   async function ask(question: string, current: Conversation | null, retried = false) {
     const active = current ?? (await startConversation(publishableKey, config?.default_language));
@@ -104,10 +160,15 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
       const { active, reply } = await ask(question, conversation);
       // Their own words in their own bubble, not the server's masked copy
       const own: ChatMessage = { ...reply.user, content: question };
-      const next = [...messages, own, reply.answer];
+      const added = reply.answer ? [own, reply.answer] : [own];
       setConversation(active);
-      setMessages(next);
-      saved.set(publishableKey, { conversation: active, messages: next });
+      setMessages((list) =>
+        mergeMessages(
+          list.filter((message) => message.id !== pending.id && message.id !== own.id),
+          added,
+        ),
+      );
+      if (reply.escalated) setWithPerson(true);
     } catch (caught) {
       setMessages((list) => list.filter((message) => message.id !== pending.id));
       setDraft(question); // nothing is lost: the visitor can send it again
@@ -121,12 +182,35 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
     }
   }
 
+  async function talkToTeam() {
+    if (!conversation || asking) return;
+    setError(null);
+    setAsking(true);
+    try {
+      await askForPerson(publishableKey, conversation);
+      setWithPerson(true); // "I'm connecting you…" and "… has joined" arrive with the next look
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not reach the team. Please try again.",
+      );
+    } finally {
+      setAsking(false);
+    }
+  }
+
   function newChat() {
     saved.clear(publishableKey);
     setConversation(null);
     setMessages([]);
+    setWithPerson(false);
     setError(null);
   }
+
+  const canAskForPerson =
+    config?.enabled_features?.human_handoff === true &&
+    conversation !== null &&
+    messages.length > 0 &&
+    !withPerson;
 
   const primary = config?.colors.primary ?? "#4F46E5";
   const frame = embedded
@@ -171,6 +255,16 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
           <h1 className="text-base font-semibold">{config.chatbot_name}</h1>
           <p className="text-xs opacity-90">{config.tagline || config.display_name}</p>
         </div>
+        {canAskForPerson ? (
+          <button
+            type="button"
+            onClick={() => void talkToTeam()}
+            disabled={asking}
+            className="rounded-md border border-white/60 px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-60"
+          >
+            Talk to the team
+          </button>
+        ) : null}
         {messages.length > 0 ? (
           <button
             type="button"
@@ -191,15 +285,22 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
             color={primary}
             content={message.content}
             sources={message.sources}
+            agent={message.agent?.name}
           />
         ))}
-        {sending ? (
+        {sending && !withPerson ? (
           <p role="status" className="text-sm text-slate-500">
             {config.chatbot_name} is typing…
           </p>
         ) : null}
         <div ref={endRef} />
       </div>
+
+      {withPerson ? (
+        <p role="status" className="mx-4 mb-2 text-center text-xs text-slate-500">
+          You are chatting with our team. Replies appear here.
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="mx-4 mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -244,15 +345,24 @@ function Bubble({
   content,
   color,
   sources = [],
+  agent,
 }: {
   role: ChatMessage["role"];
   content: string;
   color: string;
   sources?: Source[];
+  agent?: string;
 }) {
   const mine = role === "user";
+  if (role === "system") {
+    // "Priya has joined the chat." - a note in the middle, not a speech bubble
+    return <p className="self-center px-4 text-center text-xs text-slate-500 italic">{content}</p>;
+  }
   return (
     <div className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+      {role === "agent" && agent ? (
+        <span className="px-2 text-xs font-medium text-slate-500">{agent}</span>
+      ) : null}
       <p
         className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm whitespace-pre-wrap ${
           mine ? "text-white" : "bg-slate-100 text-slate-900"
@@ -299,6 +409,21 @@ function SourceList({ sources }: { sources: Source[] }) {
       </ul>
     </div>
   );
+}
+
+/** Add messages not shown yet (each once), in the order they were written. */
+export function mergeMessages(list: ChatMessage[], newer: ChatMessage[]): ChatMessage[] {
+  const shown = new Set(list.map((message) => message.id));
+  return [...list, ...newer.filter((message) => !shown.has(message.id))];
+}
+
+/** The newest time the server gave a message (the visitor's pending one has none). */
+function lastServerTime(messages: ChatMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const at = messages[index].created_at;
+    if (at) return at;
+  }
+  return null;
 }
 
 /** The source's title (a bare address without "https://"), plus ", page N" when known. */

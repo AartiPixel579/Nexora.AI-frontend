@@ -1,4 +1,4 @@
-# 0013 - Query types, Available switch and Handoff inbox (0035 step 4)
+# 0013 - Query types, Available switch, Handoff inbox and the widget (0035 steps 4-5)
 
 - **Status:** Proposed (Kiran, 2026-12-28). Accepted when Aarti approves the PR.
 - **Source:** the manager's request (backend decision 0035), the redesign screens "Team and
@@ -31,7 +31,7 @@
 - **Hidden features (0031):** while `human_handoff` is hidden, neither the section nor the
   switch is shown, and nothing is called.
 
-### Part b: Handoff inbox
+### Part b: Handoff inbox (PR #53)
 
 - **Own page `/handoff`** ("Handoff inbox", Operate group, before Conversations) for owners,
   admins and Handoff specialists (permission `viewHandoffInbox`). The menu shows how many
@@ -55,3 +55,23 @@
 - **Admins** see the ticket, summary and actions, but not the conversation ("Only owners and
   Handoff specialists read the conversation."), as in the backend contract.
 - Hidden, with its menu link, while `human_handoff` is hidden (0031).
+
+### Part c: the widget with a person in the chat
+
+- **Live while a person has the chat:** after an answer with `escalated: true`, or after
+  "Talk to the team", the widget asks every 3 seconds for the messages after the last one it
+  has (`GET …/messages?after=`, with the conversation token). It shows "I'm connecting you…",
+  "Priya has joined the chat." (system messages as a small note in the middle, not a bubble),
+  the specialist's replies with their name above, and "Priya has left the chat." A line under
+  the messages says "You are chatting with our team. Replies appear here."
+- **When it stops:** after a new system message the widget asks for the conversation's
+  status (`GET /v1/chat/conversations/{id}`); once it is no longer `handed_off`, it stops
+  looking and the assistant answers again. A missed look is ignored; the next one asks again.
+- **The visitor's messages** while a person has the chat get no bot answer (`202`), so no
+  "… is typing". Their own words stay in their bubble, each message once.
+- **"Talk to the team"** in the header (`POST /v1/chat/conversations/{id}/handoff`): only when
+  the company has `human_handoff` on (core switches it off while hidden), after the first
+  question, and not while a person already has the chat. If it fails, the server's message is
+  shown and the button stays.
+- **A reload** keeps the conversation and goes on looking (`withPerson` is kept in the tab
+  with the messages). "New chat" stops it.
