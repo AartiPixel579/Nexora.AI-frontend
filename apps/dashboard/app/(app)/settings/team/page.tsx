@@ -2,6 +2,7 @@
 
 /** Settings > Team (B10): owners and admins add teammates, change roles and deactivate them,
  * and (decision 0035) manage the query types that handed-over chats are sorted into. */
+import Link from "next/link";
 import { useState } from "react";
 
 import { Pagination } from "@/components/Pagination";
@@ -103,6 +104,18 @@ function Team() {
       ) : null}
 
       <Card title="Roles">
+        {can("manageRoles") ? (
+          <p className="mb-4 text-sm text-nx-muted dark:text-[#9fc0c8]">
+            These are the defaults. Change what each role can do, or add your own roles, in{" "}
+            <Link
+              href="/settings/roles"
+              className="font-semibold text-nx-teal underline dark:text-nx-cyan"
+            >
+              Roles and permissions
+            </Link>
+            .
+          </p>
+        ) : null}
         <dl className="grid gap-3 text-sm sm:grid-cols-[11rem_1fr]">
           {ROLES.filter((item) => shownRoles.includes(item.role)).map((item) => (
             <div key={item.role} className="contents">

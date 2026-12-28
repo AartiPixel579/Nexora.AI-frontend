@@ -34,7 +34,9 @@ export interface paths {
         };
         /**
          * List conversations (dashboard, newest first)
-         * @description Chat history for the dashboard. Roles: owner, agent (agents need it for handoffs).
+         * @description Chat history for the dashboard. Roles: owner, agent (agents need it for handoffs) by
+         *     default; since decision 0033 the token's permission `conversations.view` decides (the
+         *     owner ticks it per role). Tokens without `perms` use these roles.
          *     Also a secret API key (the company's own server).
          *     Not logged in the audit log (a list; 0014). Opening one conversation's messages is.
          */

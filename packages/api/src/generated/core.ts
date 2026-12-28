@@ -1452,6 +1452,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The permissions an owner can tick per role (decision 0033)
+         * @description Roles: owner. In the order the roles page shows them, grouped. `needs`: other
+         *     permissions that must be ticked with it. Permissions of hidden features (decision
+         *     0031) are not listed.
+         */
+        get: operations["permissions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's roles with their permissions (decision 0033)
+         * @description Roles: owner, and everyone with the permission `team.manage` (to give roles; by
+         *     default admins). First Owner (fixed: everything), then the ready-made roles (admin,
+         *     knowledge_editor, agent shown as "Handoff specialist"; `agent` only while it is not
+         *     hidden), then the roles the owner created.
+         */
+        get: operations["roles_list"];
+        put?: never;
+        /**
+         * Create a role (owner)
+         * @description Roles: owner. Name 1-50 characters, not the name of another role or a ready-made one;
+         *     at most 20 roles of the company's own (`409`). Permissions must include what they
+         *     need (`400` on `permissions`). Audited as `role.created`.
+         */
+        post: operations["roles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `admin`, `knowledge_editor`, `agent`, or the id of a role the owner created. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a role, or put a ready-made role back to its defaults (owner)
+         * @description Roles: owner. A role the owner created: removed, only when nobody has it (`409`
+         *     otherwise), audited as `role.deleted`. A ready-made role: back to its default
+         *     permissions, audited as `role.reset`. The Owner role: `409`.
+         */
+        delete: operations["roles_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a role or change its permissions (owner)
+         * @description Roles: owner. Ready-made roles keep their name; the Owner role cannot be changed
+         *     (`409`). Permissions of hidden features stay as they were. Takes effect at once in
+         *     core and at the next token refresh elsewhere (at most 15 minutes). Audited as
+         *     `role.updated` with the permissions before and after.
+         */
+        patch: operations["roles_update"];
+        trace?: never;
+    };
     "/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -1705,10 +1788,46 @@ export interface components {
         };
         /**
          * @description `agent` is shown as "Handoff specialist" (decision 0035): answers handed-over chats of
-         *     their query types.
+         *     their query types. `custom`: a role the owner created; its name and id are in
+         *     `custom_role` (decision 0033).
          * @enum {string}
          */
-        Role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer";
+        Role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer" | "custom";
+        RoleRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        Permission: {
+            /** @example knowledge.approve */
+            key: string;
+            /** @example Knowledge */
+            group: string;
+            label: string;
+            needs: string[];
+        };
+        CompanyRole: {
+            /** @description `owner`, `admin`, `knowledge_editor`, `agent`, or the id of a role the owner created. */
+            key: string;
+            /** Format: uuid */
+            id: string | null;
+            name: string;
+            /** @enum {string} */
+            kind: "owner" | "builtin" | "custom";
+            permissions: string[];
+            /** @description A ready-made role still with its default permissions. */
+            is_default: boolean;
+            /** @description Active teammates with this role. */
+            people: number;
+        };
+        CreateRoleRequest: {
+            name: string;
+            permissions: string[];
+        };
+        UpdateRoleRequest: {
+            name?: string;
+            permissions?: string[];
+        };
         TenantSummary: {
             /** Format: uuid */
             id: string;
@@ -1721,6 +1840,8 @@ export interface components {
             email: string;
             name: string;
             role: components["schemas"]["Role"];
+            /** @description When role is `custom` (decision 0033). */
+            custom_role: components["schemas"]["RoleRef"] | null;
             is_active: boolean;
             /**
              * @description True after an owner/admin chose the password (new teammate, reset): until the user
@@ -1747,6 +1868,12 @@ export interface components {
             email: string;
             name: string;
             role: components["schemas"]["Role"];
+            custom_role: components["schemas"]["RoleRef"] | null;
+            /**
+             * @description What your role may do (decision 0033; see GET /v1/permissions). The owner has every
+             *     permission. The dashboard shows pages and buttons by it.
+             */
+            permissions: string[];
             /** @description The dashboard shows "Choose a new password" first (decision 0029). */
             must_change_password: boolean;
             tenant: components["schemas"]["TenantSummary"];
@@ -1842,11 +1969,14 @@ export interface components {
             /** @description New refresh token (7 days); the old one is revoked. */
             refresh: string;
         };
+        /** @description Give either `role` (not `custom`) or `role_id`, a role the owner created (decision 0033). */
         CreateUserRequest: {
             /** Format: email */
             email: string;
             name: string;
-            role: components["schemas"]["Role"];
+            role?: components["schemas"]["Role"];
+            /** Format: uuid */
+            role_id?: string;
             /**
              * Format: password
              * @description Temporary (the new user must choose their own at the first login); password rules
@@ -1857,6 +1987,11 @@ export interface components {
         UpdateUserRequest: {
             name?: string;
             role?: components["schemas"]["Role"];
+            /**
+             * Format: uuid
+             * @description A role the owner created (decision 0033); not together with role.
+             */
+            role_id?: string;
         };
         UserRef: {
             /** Format: uuid */
@@ -4826,6 +4961,139 @@ export interface operations {
                     "application/json": components["schemas"]["KnowledgeCandidate"];
                 };
             };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    permissions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The permissions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Permission"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    roles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyRole"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    roles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The new role. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRole"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    roles_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `admin`, `knowledge_editor`, `agent`, or the id of a role the owner created. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or back to the defaults). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    roles_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `admin`, `knowledge_editor`, `agent`, or the id of a role the owner created. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRole"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
