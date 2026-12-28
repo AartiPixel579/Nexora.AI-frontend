@@ -254,7 +254,16 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
             alt=""
             className="h-9 w-9 rounded-full bg-white object-contain"
           />
-        ) : null}
+        ) : (
+          // No picture chosen: the Nexora.ai mascot (backend decision 0039)
+          <span
+            aria-hidden="true"
+            data-avatar="mascot"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15"
+          >
+            <MascotHead />
+          </span>
+        )}
         <div className="flex-1">
           <h1 className="text-base font-semibold">{config.chatbot_name}</h1>
           <p className="text-xs opacity-90">{config.tagline || config.display_name}</p>
@@ -456,4 +465,32 @@ function sourceLabel(source: Source): string {
  * so the React compiler's purity check is satisfied). */
 function pendingId(): string {
   return `pending-${Date.now()}`;
+}
+
+/** The Nexora.ai mascot's head, small, for the chat header. */
+function MascotHead() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 64 64">
+      <line x1="32" y1="6" x2="32" y2="14" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="32" cy="6" r="4" fill="#FBBF24" />
+      <rect x="5" y="27" width="7" height="16" rx="3.5" fill="#F97316" />
+      <rect x="52" y="27" width="7" height="16" rx="3.5" fill="#F97316" />
+      <rect x="9" y="13" width="46" height="40" rx="17" fill="#FFFFFF" />
+      <rect x="9" y="41" width="46" height="12" rx="6" fill="#E2E8F0" opacity="0.7" />
+      <rect
+        x="15"
+        y="20"
+        width="34"
+        height="23"
+        rx="11"
+        fill="#0B1120"
+        stroke="#F97316"
+        strokeWidth="1.5"
+      />
+      <circle cx="25" cy="31.5" r="4.5" fill="#F97316" stroke="#FDE68A" strokeWidth="1" />
+      <circle cx="39" cy="31.5" r="4.5" fill="#F97316" stroke="#FDE68A" strokeWidth="1" />
+      <circle cx="23.8" cy="30.2" r="1.4" fill="#FFFBEB" />
+      <circle cx="37.8" cy="30.2" r="1.4" fill="#FFFBEB" />
+    </svg>
+  );
 }

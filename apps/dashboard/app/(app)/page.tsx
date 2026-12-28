@@ -101,7 +101,13 @@ export default function HomePage() {
                 {can("editSettings") ? "Edit branding" : "View branding"}
               </Link>
             </div>
-            <ChatPreview compact branding={{ ...settings.data, logoUrl: settings.data.logo_url }} />
+            <ChatPreview
+              compact
+              branding={{
+                ...settings.data,
+                logoUrl: settings.data.avatar === "logo" ? settings.data.logo_url : null,
+              }}
+            />
           </section>
         ) : null}
       </div>

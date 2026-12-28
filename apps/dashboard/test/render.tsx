@@ -32,6 +32,7 @@ export const SETTINGS: TenantSettings = {
   version: 1,
   display_name: "Acme",
   logo_url: null,
+  avatar: "mascot",
   colors: { primary: "#4F46E5", secondary: "#6366F1", background: "#FFFFFF", text: "#111827" },
   chatbot_name: "Assistant",
   welcome_message: "Hi! How can we help?",

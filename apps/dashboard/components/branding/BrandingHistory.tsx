@@ -155,7 +155,7 @@ function VersionPreview({ version }: { version: number }) {
           welcome_message: settings.welcome_message,
           tagline: settings.tagline,
           colors: settings.colors,
-          logoUrl: settings.logo_url,
+          logoUrl: settings.avatar === "logo" ? settings.logo_url : null,
         }}
       />
     </div>

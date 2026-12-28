@@ -5,19 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 
-import { AddSourceForm } from "@/components/knowledge/AddSourceForm";
+import { UploadBar, WebsiteBar, useFilePicker } from "@/components/knowledge/QuickAdd";
 import { SourceList } from "@/components/knowledge/SourceList";
 import { STATUS_INFO } from "@/components/knowledge/StatusBadge";
 import { Pagination } from "@/components/Pagination";
-import {
-  Button,
-  Card,
-  FormMessage,
-  PageHeader,
-  SearchField,
-  Segmented,
-  Spinner,
-} from "@/components/ui";
+import { Button, FormMessage, PageHeader, SearchField, Segmented, Spinner } from "@/components/ui";
 import { PAGE_SIZE, type KnowledgeSourceStatus, type KnowledgeSourceType } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useSourceCount, useSources } from "@/lib/knowledge";
@@ -66,8 +58,15 @@ function Knowledge({
   const [search, setSearch] = useState("");
   const words = useDebounced(search);
   const typeId = useId();
-  const [adding, setAdding] = useState<"url" | "file" | null>(null);
+  // A website line, or the files just chosen in the computer's file picker
+  const [adding, setAdding] = useState<"url" | File[] | null>(null);
   const [added, setAdded] = useFlash<string>();
+  const [picks, setPicks] = useState(0); // a new choice starts a fresh bar
+  const picker = useFilePicker((files) => {
+    setAdded(null);
+    setAdding(files);
+    setPicks((count) => count + 1);
+  });
   const sources = useSources({
     page,
     status: status || undefined,
@@ -100,37 +99,47 @@ function Knowledge({
             ) : null}
             {canEdit && !adding ? (
               <>
-                <Button variant="secondary" onClick={() => setAdding("url")}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAdded(null);
+                    setAdding("url");
+                  }}
+                >
                   Add website
                 </Button>
-                <Button onClick={() => setAdding("file")}>Upload documents</Button>
+                <Button onClick={picker.open}>Upload documents</Button>
               </>
             ) : null}
           </>
         }
       />
 
-      {added ? (
-        <FormMessage kind="success">
-          &quot;{added}&quot; was added and is waiting for review.
-        </FormMessage>
-      ) : null}
+      {picker.element}
+      {added ? <FormMessage kind="success">{added}</FormMessage> : null}
 
-      {adding ? (
-        <Card title="Add a source">
-          <AddSourceForm
-            initialTab={adding}
-            onAdded={(name) => {
-              setAdded(name);
-              setAdding(null);
-            }}
-          />
-          <div className="mt-3">
-            <Button variant="secondary" onClick={() => setAdding(null)}>
-              Close
-            </Button>
-          </div>
-        </Card>
+      {adding === "url" ? (
+        <WebsiteBar
+          onBack={() => setAdding(null)}
+          onAdded={(name) => {
+            setAdded(`"${name}" was added and is waiting for review.`);
+            setAdding(null);
+          }}
+        />
+      ) : adding ? (
+        <UploadBar
+          key={picks}
+          files={adding}
+          onBack={() => setAdding(null)}
+          onAdded={(names) => {
+            setAdded(
+              names.length === 1
+                ? `"${names[0]}" was added and is waiting for review.`
+                : `${names.length} documents were added and are waiting for review.`,
+            );
+            if (names.length === adding.length) setAdding(null);
+          }}
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3 text-sm">

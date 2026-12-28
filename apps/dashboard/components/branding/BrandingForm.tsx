@@ -65,6 +65,8 @@ type Draft = {
   /** undefined = keep the saved logo; null = remove it; a key = the newly uploaded one */
   logo_object_key: string | null | undefined;
   logoPreview: string | null;
+  /** The chat's picture (backend 0039): the mascot keeps the saved logo for later */
+  avatar: "mascot" | "logo";
 };
 
 function draftFrom(settings: TenantSettings): Draft {
@@ -79,6 +81,7 @@ function draftFrom(settings: TenantSettings): Draft {
     default_language: settings.default_language,
     logo_object_key: undefined,
     logoPreview: settings.logo_url,
+    avatar: settings.avatar ?? (settings.logo_url ? "logo" : "mascot"),
   };
 }
 
@@ -99,6 +102,8 @@ export function buildChange(
       .map((question) => question.trim())
       .filter(Boolean);
     if (draft.logo_object_key !== undefined) change.logo_object_key = draft.logo_object_key;
+    // Only when chosen differently (backend 0039); a saved logo is never removed by it
+    if (draft.avatar !== draftFrom(settings).avatar) change.avatar = draft.avatar;
   }
   if (sections.includes("languages")) {
     change.languages = draft.languages;
@@ -154,6 +159,7 @@ export function BrandingForm({
       problems.push("colors");
     const questions = draft.suggested_questions.map((question) => question.trim().toLowerCase());
     if (new Set(questions).size !== questions.length) problems.push("suggested_questions");
+    if (draft.avatar === "logo" && !draft.logoPreview) problems.push("avatar");
   }
   if (showLanguages) {
     if (draft.languages.length === 0) problems.push("languages");
@@ -247,27 +253,75 @@ export function BrandingForm({
                   error={fieldErrors.display_name}
                   onChange={(event) => set("display_name", event.target.value)}
                 />
-                <LogoUpload
-                  previewUrl={draft.logoPreview}
-                  disabled={disabled}
-                  onUploaded={(objectKey, previewUrl) =>
-                    setDraft((current) => ({
-                      ...current,
-                      logo_object_key: objectKey,
-                      logoPreview: previewUrl,
-                    }))
-                  }
-                  onRemove={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      logo_object_key: null,
-                      logoPreview: null,
-                    }))
-                  }
-                />
-                {fieldErrors.logo_object_key ? (
-                  <p className="text-sm text-red-700">{fieldErrors.logo_object_key}</p>
-                ) : null}
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-[#cfe0e5]">
+                    Chat picture
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["mascot", "Nexora.ai mascot"],
+                        ["logo", "Upload a picture"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label
+                        key={value}
+                        className={`flex cursor-pointer items-center gap-2 rounded-[10px] px-3.5 py-2 text-sm ${
+                          draft.avatar === value
+                            ? "border-[1.5px] border-nx-teal bg-nx-tint dark:border-nx-cyan dark:bg-nx-cyan/8"
+                            : "border border-nx-field dark:border-[#2a4b55]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="chat-picture"
+                          value={value}
+                          checked={draft.avatar === value}
+                          disabled={disabled}
+                          onChange={() => set("avatar", value)}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  {draft.avatar === "logo" ? (
+                    <>
+                      <LogoUpload
+                        previewUrl={draft.logoPreview}
+                        disabled={disabled}
+                        onUploaded={(objectKey, previewUrl) =>
+                          setDraft((current) => ({
+                            ...current,
+                            logo_object_key: objectKey,
+                            logoPreview: previewUrl,
+                          }))
+                        }
+                        onRemove={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            logo_object_key: null,
+                            logoPreview: null,
+                          }))
+                        }
+                      />
+                      {!draft.logoPreview ? (
+                        <p className="text-sm text-amber-800 dark:text-amber-300">
+                          Choose a picture to upload, or use the Nexora.ai mascot.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : draft.logoPreview ? (
+                    <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                      Your uploaded picture is kept: choose &quot;Upload a picture&quot; to use it
+                      again without uploading.
+                    </p>
+                  ) : null}
+                  {fieldErrors.logo_object_key || fieldErrors.avatar ? (
+                    <p className="text-sm text-red-700">
+                      {fieldErrors.logo_object_key ?? fieldErrors.avatar}
+                    </p>
+                  ) : null}
+                </fieldset>
               </Section>
               <Section title="Look" hint="The colours of the chat window on your website.">
                 <ColorField
@@ -420,7 +474,7 @@ export function BrandingForm({
                 tagline: draft.tagline || null,
                 suggested_questions: draft.suggested_questions.filter((item) => item.trim()),
                 colors: draft.colors,
-                logoUrl: draft.logoPreview,
+                logoUrl: draft.avatar === "logo" ? draft.logoPreview : null,
               }}
             />
           </div>

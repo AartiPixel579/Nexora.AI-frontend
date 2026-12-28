@@ -62,85 +62,128 @@ afterEach(() => {
 });
 
 describe("Knowledge page", () => {
-  it("adds a website (it waits for review)", async () => {
+  it("adds a website in one line; the name comes from the address", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([]),
-      "POST /api/core/v1/knowledge-sources": () => json(source(), 201),
+      "POST /api/core/v1/knowledge-sources": () => json(source({ name: "acme.com/help" }), 201),
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
     await user.click(await screen.findByRole("button", { name: "Add website" }));
-    await user.type(screen.getByLabelText("Website address"), "https://www.acme.com/help");
-    await user.type(screen.getByLabelText("Name"), "Help centre");
-    await user.click(screen.getByRole("button", { name: "Add source" }));
+    await user.type(screen.getByLabelText("Website address"), "www.acme.com/help/");
+    expect(screen.getByText(/Shown as "acme.com\/help"/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add website" }));
 
     expect(
-      await screen.findByText('"Help centre" was added and is waiting for review.'),
+      await screen.findByText('"acme.com/help" was added and is waiting for review.'),
     ).toBeInTheDocument();
     expect(await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).toEqual({
       type: "url",
-      name: "Help centre",
-      url: "https://www.acme.com/help",
+      name: "acme.com/help",
+      url: "https://www.acme.com/help/",
     });
+    expect(screen.queryByLabelText("Website address")).not.toBeInTheDocument();
   });
 
-  it("adds a document: upload link, PUT to storage, then create with the object key", async () => {
+  it("← Back closes the website line without adding anything", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add website" }));
+    await user.type(screen.getByLabelText("Website address"), "acme.com");
+    await user.click(screen.getByRole("button", { name: "← Back" }));
+
+    expect(screen.queryByLabelText("Website address")).not.toBeInTheDocument();
+    expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources");
+  });
+
+  it("Upload documents opens the computer's file picker at once", async () => {
+    mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+    const button = await screen.findByRole("button", { name: "Upload documents" });
+    const picker = screen.getByLabelText<HTMLInputElement>("Choose documents");
+    const opened = vi.spyOn(picker, "click");
+
+    await user.click(button);
+
+    expect(opened).toHaveBeenCalled();
+    expect(picker).toHaveAttribute("multiple");
+  });
+
+  it("adds several documents: upload link, PUT to storage, then create, each named from its file", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([]),
       "POST /api/core/v1/knowledge-sources/upload-url": () =>
         json({ upload_url: UPLOAD, object_key: "obj-1", expires_in: 900 }),
       [`PUT ${UPLOAD}`]: () => new Response(null, { status: 200 }),
-      "POST /api/core/v1/knowledge-sources": () =>
-        json(source({ type: "file", name: "Price list" }), 201),
+      "POST /api/core/v1/knowledge-sources": async (request) =>
+        json(source({ type: "file", name: (await request.json()).name }), 201),
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
+    await screen.findByText("No sources here yet.");
 
-    // "Upload documents" opens the form on the Document tab (decision 0015)
-    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
-    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
-    await user.upload(
-      screen.getByLabelText("Document", { selector: "input" }),
+    await user.upload(screen.getByLabelText("Choose documents"), [
       new File(["%PDF"], "Price list.pdf", { type: PDF }),
-    );
-    expect(screen.getByLabelText("Name")).toHaveValue("Price list"); // from the file name
-    await user.click(screen.getByRole("button", { name: "Add source" }));
-
-    await screen.findByText('"Price list" was added and is waiting for review.');
-    expect(backend.keys().filter((key) => !key.includes("auth") && key !== LIST)).toEqual([
-      "POST /api/core/v1/knowledge-sources/upload-url",
-      "PUT /nexora-local/tenants/t1/sources/doc.pdf",
-      "POST /api/core/v1/knowledge-sources",
+      new File(["%PDF"], "Returns.pdf", { type: PDF }),
     ]);
-    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThanOrEqual(2)); // reloaded
-    expect(await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).toEqual({
+    const bar = within(screen.getByRole("region", { name: "Documents to add" }));
+    expect(bar.getByLabelText("Name of Price list.pdf")).toHaveValue("Price list");
+    await user.clear(bar.getByLabelText("Name of Returns.pdf"));
+    await user.type(bar.getByLabelText("Name of Returns.pdf"), "Returns policy");
+    await user.click(bar.getByRole("button", { name: "Add 2 documents" }));
+
+    expect(
+      await screen.findByText("2 documents were added and are waiting for review."),
+    ).toBeInTheDocument();
+    const created = backend.calls("POST /api/core/v1/knowledge-sources");
+    expect(await created[0].json()).toEqual({
       type: "file",
       name: "Price list",
       object_key: "obj-1",
     });
+    expect((await created[1].json()).name).toBe("Returns policy");
+    expect(screen.queryByRole("region", { name: "Documents to add" })).not.toBeInTheDocument();
+  });
+
+  it("← Back after choosing files uploads nothing", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+    await screen.findByText("No sources here yet.");
+
+    await user.upload(
+      screen.getByLabelText("Choose documents"),
+      new File(["%PDF"], "Price list.pdf", { type: PDF }),
+    );
+    await user.click(screen.getByRole("button", { name: "← Back" }));
+
+    expect(screen.queryByRole("region", { name: "Documents to add" })).not.toBeInTheDocument();
+    expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources/upload-url");
   });
 
   it("refuses a file that is not a PDF or DOCX before uploading", async () => {
     const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
     const user = userEvent.setup({ applyAccept: false });
     renderWithProviders(<KnowledgePage />);
+    await screen.findByText("No sources here yet.");
 
-    // "Upload documents" opens the form on the Document tab (decision 0015)
-    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
-    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
     await user.upload(
-      screen.getByLabelText("Document", { selector: "input" }),
+      screen.getByLabelText("Choose documents"),
       new File(["x"], "photo.png", { type: "image/png" }),
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a PDF or Word (DOCX) document.");
+    expect(screen.getByRole("button", { name: "Add document" })).toBeDisabled();
     expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources/upload-url");
   });
 
-  it("shows the backend's message when the document is too large", async () => {
+  it("shows the backend's message when the document is too large, and keeps it to retry", async () => {
     mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([]),
@@ -149,17 +192,16 @@ describe("Knowledge page", () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
+    await screen.findByText("No sources here yet.");
 
-    // "Upload documents" opens the form on the Document tab (decision 0015)
-    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
-    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
     await user.upload(
-      screen.getByLabelText("Document", { selector: "input" }),
+      screen.getByLabelText("Choose documents"),
       new File(["%PDF"], "big.pdf", { type: PDF }),
     );
-    await user.click(screen.getByRole("button", { name: "Add source" }));
+    await user.click(screen.getByRole("button", { name: "Add document" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The file can be at most 25 MB.");
+    expect(screen.getByRole("region", { name: "Documents to add" })).toBeInTheDocument();
   });
 
   it("approves a pending source", async () => {
