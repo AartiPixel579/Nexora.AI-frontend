@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { useCandidateCount } from "@/lib/candidates";
 import { usePermissions, type Permission } from "@/lib/roles";
 
+import { AvailableSwitch } from "./AvailableSwitch";
 import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -321,6 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Logo company={user.tenant.name} />
         </div>
         <div className="ml-auto flex items-center gap-3">
+          <AvailableSwitch />
           <NotificationBell />
         </div>
       </header>

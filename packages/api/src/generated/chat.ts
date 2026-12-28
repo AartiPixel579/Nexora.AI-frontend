@@ -98,6 +98,9 @@ export interface paths {
          *     Dashboard reads are recorded in core's audit log as `conversation.viewed`
          *     (target: the conversation; metadata: message count; never message text) - 0014,
          *     sensitive reads.
+         *     `after` (decision 0035): only messages created after that time, oldest first - the
+         *     widget asks every 3 seconds while a person is in the chat, the inbox every 5 seconds.
+         *     Dashboard reads with `after` are not audited again (the first read was).
          */
         get: operations["chat_messages_list"];
         put?: never;
@@ -126,6 +129,10 @@ export interface paths {
          *     Opens a ticket in core-service (reason `user_requested`); the conversation becomes
          *     `handed_off`, so the bot stops answering until the ticket is resolved.
          *     Safe to call twice (returns the same ticket).
+         *     Decision 0035: the question is sorted into a query type first (the visitor's last
+         *     message, or `note`), and system messages tell the visitor who joined or that the team
+         *     is busy. `human_handoff` switched off or hidden: `409 conflict`. core-service not
+         *     reachable: `503` (nothing was handed over).
          */
         post: operations["chat_conversations_handoff"];
         delete?: never;
@@ -183,6 +190,11 @@ export interface paths {
          *     If the conversation is `handed_off`, the message is saved for the agent and the
          *     bot does not answer: `202` with the saved message.
          *     A `closed` conversation gives `409 conflict`.
+         *     Hand-over (decision 0035, while `human_handoff` is on): no answer in the knowledge, the
+         *     visitor asking for a person, or a sensitive topic (complaint, refund, legal threat,
+         *     cancelling, safety). Then the answer says Mira is connecting them, `escalated` is
+         *     true, the conversation becomes `handed_off`, and system messages follow ("… has joined
+         *     the chat." or "Our … team is busy right now…").
          */
         post: operations["chat_messages_send"];
         delete?: never;
@@ -206,8 +218,43 @@ export interface paths {
         /**
          * Deliver an agent's reply into the conversation
          * @description Caller: core-service (B22, `POST /v1/tickets/{id}/replies`).
+         *     Stored as the specialist wrote it (the visitor must read the real details; core keeps
+         *     a masked copy in the ticket history). The message carries `agent` (decision 0035).
+         *     `closed` conversation: `409`.
          */
         post: operations["internal_agent_messages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/conversations/{id}/handoff-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell the conversation what happened to its ticket (decision 0035)
+         * @description Caller: core-service, after a ticket is assigned (automatically or "assign to me"),
+         *     resolved, reopened, or moved to another query type. chat-service writes a system
+         *     message in the conversation's language and sets the status:
+         *     - `assigned`: "{agent} has joined the chat." (stays `handed_off`)
+         *     - `waiting`: "Our {query type} team is busy right now. Please stay here; someone will
+         *       reply in this chat." (stays `handed_off`)
+         *     - `resolved`: "{agent} has left the chat. You can keep asking me." -> `active`
+         *     - `reopened`: "Your question was opened again; someone will reply here." ->
+         *       `handed_off`
+         *     Safe to retry with the same `event_id` (the second call writes nothing, `200`).
+         */
+        post: operations["internal_handoff_events_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -284,7 +331,13 @@ export interface components {
              * @enum {string}
              */
             channel: "widget" | "api";
-            /** @example en */
+            /**
+             * @description The visitor's language: at the start the requested one or the company's
+             *     default_language, then the language of the visitor's last message whose language
+             *     was clear ("Hallo" -> de). Replies to unclear messages ("ok", "123") use it
+             *     (decision 0030 update).
+             * @example en
+             */
             language: string;
             /** @description The client's own reference (e.g. their session ID). Never personal data. */
             external_ref: string | null;
@@ -343,7 +396,7 @@ export interface components {
              * @enum {string}
              */
             role: "user" | "assistant" | "agent" | "system";
-            /** @description Personal data masked, as stored. */
+            /** @description Personal data masked, as stored (agent replies as the specialist wrote them). */
             content: string;
             /**
              * @description Where an assistant answer came from (stored with every answer), decision 0032:
@@ -381,7 +434,7 @@ export interface components {
         ChatReply: {
             user_message: components["schemas"]["Message"];
             answer: components["schemas"]["Message"];
-            /** @description True if escalation rules opened a ticket with this answer (B23). */
+            /** @description True if this answer handed the conversation over to a person (B23, decision 0035). */
             escalated?: boolean;
         };
         HandoffRequest: {
@@ -398,6 +451,21 @@ export interface components {
             /** Format: uuid */
             ticket_id: string;
             agent: components["schemas"]["UserRef"];
+        };
+        HandoffEventRequest: {
+            /**
+             * Format: uuid
+             * @description The ticket event's id (makes retries safe).
+             */
+            event_id: string;
+            /** @enum {string} */
+            event: "assigned" | "waiting" | "resolved" | "reopened";
+            /** Format: uuid */
+            ticket_id: string;
+            /** @description The specialist (assigned, resolved). */
+            agent?: components["schemas"]["UserRef"] | null;
+            /** @description For "Our {query type} team is busy…" (waiting). */
+            query_type_name?: string | null;
         };
         AgentMessageResponse: {
             /** Format: uuid */
@@ -680,6 +748,8 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Items per page. */
                 page_size?: components["parameters"]["PageSize"];
+                /** @description Only messages created after this time (exclusive). */
+                after?: string;
             };
             header?: never;
             path: {
@@ -735,6 +805,7 @@ export interface operations {
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     chat_conversations_token: {
@@ -839,6 +910,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentMessageResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    internal_handoff_events_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoffEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Already recorded (same event_id). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description System message written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
             400: components["responses"]["ValidationError"];

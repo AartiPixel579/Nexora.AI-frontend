@@ -1,10 +1,12 @@
 "use client";
 
-/** Settings > Team (B10): owners and admins add teammates, change roles and deactivate them. */
+/** Settings > Team (B10): owners and admins add teammates, change roles and deactivate them,
+ * and (decision 0035) manage the query types that handed-over chats are sorted into. */
 import { useState } from "react";
 
 import { Pagination } from "@/components/Pagination";
 import { AddTeammateForm } from "@/components/team/AddTeammateForm";
+import { QueryTypes } from "@/components/team/QueryTypes";
 import { TeamList } from "@/components/team/TeamList";
 import { Button, Card, FormMessage, Spinner } from "@/components/ui";
 import { PAGE_SIZE } from "@/lib/api";
@@ -23,6 +25,7 @@ export default function TeamPage() {
 }
 
 function Team() {
+  const can = usePermissions();
   const [page, setPage] = useState(1);
   const [showDeactivated, setShowDeactivated] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -92,6 +95,8 @@ function Team() {
           <Pagination page={page} pageSize={PAGE_SIZE} total={team.data.total} onChange={setPage} />
         </>
       ) : null}
+
+      {can("manageQueryTypes") ? <QueryTypes /> : null}
 
       <Card title="What each role can do">
         <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
