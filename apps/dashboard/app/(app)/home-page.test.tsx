@@ -24,7 +24,23 @@ const QUESTION = {
   last_asked_at: "2026-12-23T09:28:00Z",
 };
 
-function renderAs(role: Role, { keys = 1, hidden = [] as string[] } = {}) {
+const WEBSITE_KEY = {
+  id: "k1",
+  type: "publishable",
+  name: "Website",
+  prefix: "pk_live_aUVh",
+  allowed_domains: ["shop.acme.test"],
+  created_at: "2026-12-20T10:00:00Z",
+  created_by: null,
+  last_used_at: "2026-12-23T09:56:00Z",
+  revoked_at: null,
+  replaced_by: null,
+};
+
+function renderAs(
+  role: Role,
+  { keys = 1, hidden = [] as string[], items = [] as unknown[], types = [] as unknown[] } = {},
+) {
   const backend = mockFetch({
     ...sessionAs(role, hidden as Parameters<typeof sessionAs>[1]),
     "GET /api/core/v1/tenant/settings": () => json({ ...SETTINGS, version: 2 }),
@@ -34,7 +50,9 @@ function renderAs(role: Role, { keys = 1, hidden = [] as string[] } = {}) {
     },
     "GET /api/core/v1/knowledge-candidates": () =>
       json({ page: 1, page_size: 1, total: 4, items: [] }),
-    "GET /api/core/v1/api-keys": () => json({ page: 1, page_size: 20, total: keys, items: [] }),
+    "GET /api/core/v1/api-keys": () => json({ page: 1, page_size: 20, total: keys, items }),
+    "GET /api/core/v1/query-types": () => json({ items: types }),
+    "GET /api/core/v1/tickets": () => json({ page: 1, page_size: 1, total: 3, items: [] }),
     "GET /api/core/v1/analytics/summary": () => json(SUMMARY),
     "GET /api/core/v1/analytics/unanswered-questions": () =>
       json({ page: 1, page_size: 20, total: 1, items: [QUESTION] }),
@@ -57,7 +75,7 @@ describe("home page", () => {
     renderAs("owner", { keys: 0 });
 
     const setup = await screen.findByRole("region", { name: "Setup" });
-    expect(await within(setup).findByText("3 of 4 done")).toBeInTheDocument();
+    expect(await within(setup).findByText("3 of 5 done")).toBeInTheDocument();
     expect(within(setup).getByRole("link", { name: /Brand it \(done\)/ })).toBeInTheDocument();
     expect(within(setup).getByRole("link", { name: /Add knowledge \(done\)/ })).toHaveTextContent(
       "2 sources ready",
@@ -67,6 +85,41 @@ describe("home page", () => {
       "/settings/api-keys",
     );
     expect(within(setup).getByRole("link", { name: /Test it \(done\)/ })).toBeInTheDocument();
+    // decision 0035 step, as in the redesign mockup
+    expect(within(setup).getByRole("link", { name: /Set up handoff \(to do\)/ })).toHaveAttribute(
+      "href",
+      "/settings/team",
+    );
+  });
+
+  it("no handoff step while handing over is switched off (decision 0031)", async () => {
+    renderAs("owner", { hidden: ["human_handoff"] });
+
+    const setup = await screen.findByRole("region", { name: "Setup" });
+    expect(await within(setup).findByText(/of 4 done/)).toBeInTheDocument();
+    expect(within(setup).queryByText("Set up handoff")).not.toBeInTheDocument();
+  });
+
+  it("owner with the chat installed: where it is live, open handoffs, write an answer", async () => {
+    renderAs("owner", { items: [WEBSITE_KEY] });
+
+    expect(
+      await screen.findByText(/is live on shop\.acme\.test and answering in \d+ languages?\./),
+    ).toBeInTheDocument();
+    const status = screen.getByRole("region", { name: "Status" });
+    expect(await within(status).findByText("Live")).toBeInTheDocument();
+    expect(within(status).getByText(/1 domain · last used/)).toBeInTheDocument();
+    expect(await within(status).findByText("3")).toBeInTheDocument(); // open handoffs
+    expect(within(status).getByRole("link", { name: "Open inbox" })).toHaveAttribute(
+      "href",
+      "/handoff",
+    );
+    expect(screen.getByRole("link", { name: "Install on another site" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try the widget" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Write an answer" })).toHaveAttribute(
+      "href",
+      "/learned-answers?tab=unanswered",
+    );
   });
 
   it("owner: status cards and the questions it could not answer", async () => {
@@ -87,8 +140,9 @@ describe("home page", () => {
   it("knowledge editor: no Install, no Branding, no analytics", async () => {
     const backend = renderAs("knowledge_editor");
 
-    expect(await screen.findByRole("link", { name: "Add knowledge" })).toBeInTheDocument();
+    expect(await screen.findByText("Learned answers to review")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Install/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try the widget" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Brand/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Live preview" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Setup" })).not.toBeInTheDocument(); // 1 step

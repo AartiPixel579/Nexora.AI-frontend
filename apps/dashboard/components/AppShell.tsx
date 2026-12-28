@@ -84,7 +84,12 @@ export const GROUPS: NavGroup[] = [
     label: "Manage",
     links: [
       { href: "/analytics", label: "Analytics", icon: ICONS.chart, needs: "viewAnalytics" },
-      { href: "/settings/team", label: "Team", icon: ICONS.team, needs: "manageTeam" },
+      {
+        href: "/settings/team",
+        label: "Team and query types",
+        icon: ICONS.team,
+        needs: "manageTeam",
+      },
       {
         href: "/settings/roles",
         label: "Roles and permissions",
@@ -172,7 +177,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
         <div key={group.label} className="flex flex-col gap-0.5">
           <p
             className={`px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-[#7fa4ae] uppercase ${
-              index === 0 ? "pt-2" : "pt-[18px]"
+              index === 0 ? "pt-1" : "pt-4"
             }`}
           >
             {group.label}
@@ -185,7 +190,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                 href={link.href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-[10px] p-2.5 transition-colors ${
+                className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 transition-colors ${
                   active
                     ? "bg-nx-active text-white"
                     : "text-[#cfe3e8] hover:bg-white/6 hover:text-white"
@@ -247,6 +252,9 @@ function Account({ onNavigate }: { onNavigate?: () => void }) {
   if (!user) return null;
   return (
     <div className="flex flex-col gap-3">
+      <div className="px-1 empty:hidden">
+        <AvailableSwitch onDark />
+      </div>
       <ThemeSwitch />
       <div className="flex items-center gap-2.5 border-t border-nx-line-dark px-2.5 pt-3">
         <span
@@ -317,7 +325,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:pl-[248px]">
       {/* Large screens: the menu stays on the left, dark navy in both themes */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col gap-4 bg-nx-navy px-3.5 py-5 lg:flex dark:border-r dark:border-nx-line-dark">
-        <div className="px-2 pb-2">
+        <div className="pr-11 pb-1 pl-2">
           <Logo company={user.tenant.name} onDark />
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -326,8 +334,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Account />
       </aside>
 
-      {/* Top bar: ☰ on small screens; notifications everywhere */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 bg-nx-page/90 px-4 py-3 backdrop-blur sm:px-10 dark:bg-[#08161c]/90">
+      {/* Top bar: ☰ and notifications on small screens. Large screens have no top bar
+          (mockup): the bell sits in the menu, right of the logo */}
+      <header className="sticky top-0 z-20 flex items-center gap-3 bg-nx-page/90 px-4 py-3 backdrop-blur sm:px-10 lg:pointer-events-none lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-[248px] lg:bg-transparent lg:px-3.5 lg:py-5 lg:backdrop-blur-none dark:bg-[#08161c]/90 lg:dark:bg-transparent">
         <button
           ref={menuButton}
           type="button"
@@ -352,8 +361,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="min-w-0 lg:hidden">
           <Logo company={user.tenant.name} />
         </div>
-        <div className="ml-auto flex items-center gap-3">
-          <AvailableSwitch />
+        <div className="ml-auto flex items-center gap-3 lg:pointer-events-auto">
           <NotificationBell />
         </div>
       </header>
@@ -408,7 +416,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      <main className="flex flex-col gap-6 px-4 pt-2 pb-8 sm:px-10">{children}</main>
+      <main className="flex flex-col gap-4 px-4 pt-2 pb-6 sm:px-8 lg:pt-7">{children}</main>
     </div>
   );
 }

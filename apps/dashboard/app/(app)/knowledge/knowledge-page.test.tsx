@@ -41,6 +41,22 @@ function source(overrides: Record<string, unknown> = {}) {
 }
 const page = (items: unknown[]) => json({ page: 1, page_size: 20, total: items.length, items });
 
+/** The tab counts ask the same address with page_size=1 (mockup tabs). */
+const isCount = (request: Request) => new URL(request.url).searchParams.get("page_size") === "1";
+
+/** Answers the tab counts with 0 and the list with each answer in turn (the last one stays). */
+function pages(...answers: (() => Response)[]) {
+  let next = 0;
+  return (request: Request) =>
+    isCount(request)
+      ? json({ page: 1, page_size: 1, total: 0, items: [] })
+      : answers[Math.min(next++, answers.length - 1)]();
+}
+
+/** The list's own calls, without the tab counts. */
+const listCalls = (backend: { calls: (key: string) => Request[] }) =>
+  backend.calls(LIST).filter((request) => !isCount(request));
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -94,13 +110,12 @@ describe("Knowledge page", () => {
     await user.click(screen.getByRole("button", { name: "Add source" }));
 
     await screen.findByText('"Price list" was added and is waiting for review.');
-    expect(backend.keys().filter((key) => !key.includes("auth"))).toEqual([
-      LIST,
+    expect(backend.keys().filter((key) => !key.includes("auth") && key !== LIST)).toEqual([
       "POST /api/core/v1/knowledge-sources/upload-url",
       "PUT /nexora-local/tenants/t1/sources/doc.pdf",
       "POST /api/core/v1/knowledge-sources",
-      LIST,
     ]);
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThanOrEqual(2)); // reloaded
     expect(await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).toEqual({
       type: "file",
       name: "Price list",
@@ -206,34 +221,32 @@ describe("Knowledge page", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const backend = mockFetch({
       ...sessionAs("owner"),
-      [LIST]: [
+      [LIST]: pages(
         () => page([source({ status: "approved" })]),
         () => page([source({ status: "ingesting" })]),
         () => page([source({ status: "ready", active_version: 1, chunk_count: 12 })]),
-      ],
+      ),
     });
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("row", { name: "Help centre" });
     expect(row).toHaveTextContent("Queued");
-    expect(screen.getByText("Processing… this list updates by itself.")).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
     await waitFor(() => expect(row).toHaveTextContent("Processing"));
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
     await waitFor(() => expect(row).toHaveTextContent("Ready"));
-    expect(row).toHaveTextContent("12 pieces");
+    expect(within(row).getByText("12")).toBeInTheDocument(); // pieces
 
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS * 3));
-    expect(backend.calls(LIST)).toHaveLength(3); // no more refreshing when nothing moves
-    expect(screen.queryByText("Processing… this list updates by itself.")).not.toBeInTheDocument();
+    expect(listCalls(backend)).toHaveLength(3); // no more refreshing when nothing moves
   });
   it("shows page progress while partly ready, keeps refreshing, and stops when ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const doc = { type: "file", name: "Manual", url: null, file_name: "manual.pdf" };
     const backend = mockFetch({
       ...sessionAs("owner"),
-      [LIST]: [
+      [LIST]: pages(
         () =>
           page([
             source({
@@ -272,7 +285,7 @@ describe("Knowledge page", () => {
               status_detail: "Pages 7 and 9 have no readable text.",
             }),
           ]),
-      ],
+      ),
     });
     renderWithProviders(<KnowledgePage />);
 
@@ -283,7 +296,6 @@ describe("Knowledge page", () => {
     expect(bar).toHaveAttribute("value", "12");
     expect(bar).toHaveAttribute("max", "25");
     expect(row).not.toHaveTextContent("could not be read");
-    expect(screen.getByText("Processing… this list updates by itself.")).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS));
     await waitFor(() => expect(row).toHaveTextContent("20 of 25 pages ready"));
@@ -296,10 +308,10 @@ describe("Knowledge page", () => {
     expect(row).not.toHaveTextContent("Partly ready");
     expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
     expect(row).toHaveTextContent("2 pages could not be read"); // still shown when ready
-    expect(row).toHaveTextContent("58 pieces");
+    expect(within(row).getByText("58")).toBeInTheDocument(); // pieces
 
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_EVERY_MS * 3));
-    expect(backend.calls(LIST)).toHaveLength(3); // no more refreshing once ready
+    expect(listCalls(backend)).toHaveLength(3); // no more refreshing once ready
   });
 
   it("shows no page line for a Word document (it has no pages)", async () => {
@@ -321,7 +333,7 @@ describe("Knowledge page", () => {
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("row", { name: "Policy" });
-    expect(row).toHaveTextContent("8 pieces");
+    expect(within(row).getByText("8")).toBeInTheDocument(); // pieces
     expect(row).not.toHaveTextContent(/pages? (ready|could not be read)/);
     expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
   });
@@ -379,8 +391,8 @@ describe("Knowledge page", () => {
     renderWithProviders(<KnowledgePage />);
 
     const row = await screen.findByRole("row", { name: "Help centre" });
-    expect(row).toHaveTextContent("Why it failed: The website could not be reached.");
-    expect(row).toHaveTextContent("The chatbot still answers from version 1");
+    expect(row).toHaveTextContent("The website could not be reached.");
+    expect(row).toHaveTextContent("version 2 · version 1 still answers");
     // a website that failed can be read again in one click (decision 0015)
     expect(within(row).getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
@@ -445,11 +457,50 @@ describe("Knowledge page", () => {
     renderWithProviders(<KnowledgePage />);
 
     await screen.findByText("No sources here yet.");
-    await user.selectOptions(screen.getByLabelText("Status"), "pending");
+    const tabs = within(screen.getByRole("group", { name: "Status" }));
+    await user.click(tabs.getByRole("button", { name: /Waiting for approval/ }));
 
     await waitFor(() =>
-      expect(new URL(backend.calls(LIST).at(-1)!.url).searchParams.get("status")).toBe("pending"),
+      expect(new URL(listCalls(backend).at(-1)!.url).searchParams.get("status")).toBe("pending"),
     );
+    expect(tabs.getByRole("button", { name: /Waiting for approval/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows the tab counts as in the mockup", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: (request) => {
+        const query = new URL(request.url).searchParams;
+        if (query.get("page_size") !== "1") return page([]);
+        const totals: Record<string, number> = { "": 4, pending: 1, failed: 2 };
+        return json({ page: 1, page_size: 1, total: totals[query.get("status") ?? ""], items: [] });
+      },
+    });
+    renderWithProviders(<KnowledgePage />);
+
+    const tabs = within(await screen.findByRole("group", { name: "Status" }));
+    expect(await tabs.findByRole("button", { name: "All sources · 4" })).toBeInTheDocument();
+    expect(
+      await tabs.findByRole("button", { name: "Waiting for approval · 1" }),
+    ).toBeInTheDocument();
+    expect(await tabs.findByRole("button", { name: "Failed · 2" })).toBeInTheDocument();
+  });
+
+  it("searches sources by name, address or file (backend decision 0038)", async () => {
+    const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await screen.findByText("No sources here yet.");
+    await user.type(screen.getByRole("searchbox", { name: "Search sources" }), "price");
+
+    await waitFor(() =>
+      expect(new URL(listCalls(backend).at(-1)!.url).searchParams.get("search")).toBe("price"),
+    );
+    expect(await screen.findByText('No sources match "price".')).toBeInTheDocument();
   });
 
   it("lets a knowledge editor add and edit, but not approve", async () => {

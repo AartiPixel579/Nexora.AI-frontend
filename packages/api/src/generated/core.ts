@@ -1575,6 +1575,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversations, messages and unanswered questions per day (decision 0038)
+         * @description Every day of the period is listed, 0 when nothing happened. Days are counted in the time zone `tz` (IANA name, default UTC). Without from/to: the current month until now. At most 93 days (`400`). Permission analytics.view.
+         */
+        get: operations["analytics_daily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analytics/unanswered-questions": {
         parameters: {
             query?: never;
@@ -2850,6 +2870,19 @@ export interface components {
             avg_response_time_ms: number | null;
             unanswered_questions: number;
             escalations: number;
+            /** @description Visitor messages answered ÷ asked; null without messages (decision 0038). */
+            answer_rate: number | null;
+        };
+        AnalyticsDaily: {
+            timezone: string;
+            items: components["schemas"]["DayCount"][];
+        };
+        DayCount: {
+            /** Format: date */
+            date: string;
+            conversations: number;
+            messages: number;
+            unanswered_questions: number;
         };
         UnansweredQuestion: {
             question: string;
@@ -3848,6 +3881,8 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["KnowledgeSourceStatus"];
                 type?: components["schemas"]["KnowledgeSourceType"];
+                /** @description Words in the name, website address or file name, any case (decision 0038). */
+                search?: string;
                 /** @description Page number, starting at 1. */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page. */
@@ -5154,6 +5189,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsSummary"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    analytics_daily: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts per day, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsDaily"];
                 };
             };
             400: components["responses"]["ValidationError"];

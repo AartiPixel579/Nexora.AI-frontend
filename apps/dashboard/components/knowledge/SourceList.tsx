@@ -13,7 +13,7 @@ import { useId, useRef, useState } from "react";
 
 import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatBytes, formatShort } from "@/lib/format";
 import {
   DOCUMENT_TYPES,
   canHaveNewVersion,
@@ -27,6 +27,7 @@ import {
   requestWhat,
   restoreText,
   sourceAcknowledgement,
+  sourceAddedLines,
   waitingRequest,
   useApproveRequest,
   useApproveSource,
@@ -169,24 +170,24 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
       {/* Scrolls sideways only on small screens, so the row menus are never cut off */}
       <div className="rounded-2xl border border-nx-line bg-white max-lg:overflow-x-auto dark:border-nx-line-dark dark:bg-nx-card-dark">
         <table className="w-full text-left text-sm max-lg:min-w-[720px]">
-          <thead className="[&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl bg-nx-page text-xs font-semibold tracking-wide whitespace-nowrap text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
+          <thead className="[&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl bg-nx-page text-xs font-semibold whitespace-nowrap text-nx-muted dark:bg-[#0d222a] dark:text-[#9fc0c8]">
             <tr>
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-2.5">
                 Source
               </th>
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-2.5">
                 Status
               </th>
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-2.5">
                 Pieces
               </th>
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-2.5">
                 Last read
               </th>
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-2.5">
                 Added · approved
               </th>
-              <th scope="col" className="px-4 py-3 text-right">
+              <th scope="col" className="px-4 py-2.5 text-right">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -198,117 +199,139 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
               const waiting = waitingRequest(source);
               const requestLine = requestText(source);
               return (
-                <tr key={source.id} aria-label={source.name} className="align-top">
-                  <td className="px-4 py-3">
-                    <div className="flex max-w-[26rem] flex-col gap-1.5">
-                      <span className="flex items-center gap-2 font-semibold text-nx-ink dark:text-white">
-                        <span
-                          title={TYPE_LABELS[source.type]}
-                          className="rounded-md bg-nx-tint px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-nx-teal dark:bg-[#16424d] dark:text-nx-cyan"
-                        >
-                          <span aria-hidden="true">{typeBadge(source)}</span>
-                          <span className="sr-only">{TYPE_LABELS[source.type]}</span>
-                        </span>
-                        {source.name}
+                <tr key={source.id} aria-label={source.name} className="align-middle">
+                  <td className="px-4 py-2.5">
+                    <div className="flex max-w-[26rem] min-w-0 items-start gap-2.5">
+                      <span
+                        title={TYPE_LABELS[source.type]}
+                        className={`mt-0.5 shrink-0 rounded-md px-1.5 py-1 text-[10px] font-bold tracking-wide ${
+                          source.type === "url"
+                            ? "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300"
+                            : source.type === "learned_answer"
+                              ? "bg-nx-tint text-nx-teal dark:bg-[#16424d] dark:text-nx-cyan"
+                              : "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"
+                        }`}
+                      >
+                        <span aria-hidden="true">{typeBadge(source)}</span>
+                        <span className="sr-only">{TYPE_LABELS[source.type]}</span>
                       </span>
-                      <span className="text-xs break-all text-nx-muted dark:text-[#9fc0c8]">
-                        {source.url ? (
-                          <a
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-nx-teal underline dark:text-nx-cyan"
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate font-semibold text-nx-ink dark:text-white">
+                          {source.name}
+                        </span>
+                        <span className="truncate text-xs text-nx-muted dark:text-[#9fc0c8]">
+                          {source.url ? (
+                            <a
+                              href={source.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={source.url}
+                              className="hover:underline"
+                            >
+                              {source.url.replace(/^https?:\/\/(www\.)?/, "")}
+                            </a>
+                          ) : (
+                            [source.file_name, formatBytes(source.size_bytes)]
+                              .filter(Boolean)
+                              .join(" · ")
+                          )}
+                          {" · "}version {source.version}
+                          {source.active_version !== null &&
+                          source.active_version !== source.version
+                            ? ` · version ${source.active_version} still answers`
+                            : ""}
+                        </span>
+                        {restoreText(source) ? (
+                          <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                            {restoreText(source)}
+                          </span>
+                        ) : null}
+                        <PageProgress source={source} />
+                        {source.status === "failed" && source.status_detail ? (
+                          <span
+                            title={source.status_detail}
+                            className="line-clamp-2 text-xs text-red-700 dark:text-rose-300"
                           >
-                            {source.url}
-                          </a>
-                        ) : (
-                          [source.file_name, formatBytes(source.size_bytes)]
-                            .filter(Boolean)
-                            .join(" · ")
-                        )}
-                        {" · "}version {source.version}
-                      </span>
-                      {source.active_version !== null &&
-                      source.active_version !== source.version ? (
-                        <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
-                          The chatbot still answers from version {source.active_version} until this
-                          one is ready.
-                        </span>
-                      ) : null}
-                      {restoreText(source) ? (
-                        <p className="text-sm text-slate-700 dark:text-[#cfe0e5]">
-                          {restoreText(source)}
-                        </p>
-                      ) : null}
-                      <PageProgress source={source} />
-                      {source.status === "failed" && source.status_detail ? (
-                        <p className="text-sm text-red-700">
-                          Why it failed: {source.status_detail}
-                        </p>
-                      ) : null}
-                      {source.status === "rejected" && source.rejected_reason ? (
-                        <p className="text-sm text-slate-700 dark:text-[#cfe0e5]">
-                          Rejected because: {source.rejected_reason}
-                        </p>
-                      ) : null}
-                      {requestLine ? (
-                        <div
-                          className={`flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm ${
-                            waiting ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-700"
-                          }`}
-                        >
-                          <p className="min-w-0 flex-1">{requestLine}</p>
-                          {waiting && canReview ? (
-                            <>
-                              <Button
-                                onClick={() =>
-                                  void act(
-                                    () =>
-                                      approveRequest.mutateAsync({
-                                        id: source.id,
-                                        requestId: waiting.id,
-                                      }),
-                                    (saved) => approvedText(saved, waiting.kind, waiting.version),
-                                  )
-                                }
-                                disabled={approveRequest.isPending}
-                              >
-                                Approve request
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                onClick={() =>
-                                  setPending({
-                                    action: "rejectRequest",
-                                    source,
-                                    requestId: waiting.id,
-                                  })
-                                }
-                              >
-                                Reject request
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      {editing === source.id ? (
-                        <EditSourceForm source={source} onDone={() => setEditing(null)} />
-                      ) : null}
+                            {source.status_detail}
+                          </span>
+                        ) : null}
+                        {source.status === "rejected" && source.rejected_reason ? (
+                          <span className="line-clamp-2 text-xs text-nx-muted dark:text-[#9fc0c8]">
+                            Rejected: {source.rejected_reason}
+                          </span>
+                        ) : null}
+                        {/* A deleted source or a refused request says why, in one short line
+                            (full text on hover); older decisions are in History */}
+                        {!waiting &&
+                        requestLine &&
+                        (isRemoved(source) || source.last_request?.state === "rejected") ? (
+                          <span
+                            title={requestLine}
+                            className="line-clamp-2 text-xs text-nx-muted dark:text-[#9fc0c8]"
+                          >
+                            {requestLine}
+                          </span>
+                        ) : null}
+                        {waiting && requestLine ? (
+                          <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">
+                            <p className="min-w-0 flex-1">{requestLine}</p>
+                            {canReview ? (
+                              <>
+                                <Button
+                                  className="min-h-8! px-3! py-1!"
+                                  onClick={() =>
+                                    void act(
+                                      () =>
+                                        approveRequest.mutateAsync({
+                                          id: source.id,
+                                          requestId: waiting.id,
+                                        }),
+                                      (saved) => approvedText(saved, waiting.kind, waiting.version),
+                                    )
+                                  }
+                                  disabled={approveRequest.isPending}
+                                >
+                                  Approve request
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  className="min-h-8! px-3! py-1!"
+                                  onClick={() =>
+                                    setPending({
+                                      action: "rejectRequest",
+                                      source,
+                                      requestId: waiting.id,
+                                    })
+                                  }
+                                >
+                                  Reject request
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
+                    {editing === source.id ? (
+                      <EditSourceForm source={source} onDone={() => setEditing(null)} />
+                    ) : null}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-2.5 whitespace-nowrap">
                     <StatusBadge status={source.status} />
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-nx-ink tabular-nums dark:text-white">
-                    {source.chunk_count !== null ? `${source.chunk_count} pieces` : "—"}
+                  <td className="px-4 py-2.5 whitespace-nowrap text-nx-ink tabular-nums dark:text-white">
+                    {source.chunk_count !== null ? source.chunk_count : "—"}
                   </td>
-                  <td className="px-4 py-3 text-xs whitespace-nowrap text-nx-muted dark:text-[#9fc0c8]">
-                    {source.last_ingested_at ? formatDate(source.last_ingested_at) : "—"}
+                  <td className="px-4 py-2.5 whitespace-nowrap text-nx-ink dark:text-white">
+                    {source.last_ingested_at ? formatShort(source.last_ingested_at) : "—"}
                   </td>
-                  <td className="max-w-[16rem] px-4 py-3 text-xs text-nx-muted dark:text-[#9fc0c8]">
-                    {sourceAcknowledgement(source)}
+                  <td
+                    className="max-w-[14rem] px-4 py-2.5 text-nx-ink dark:text-white"
+                    title={sourceAcknowledgement(source)}
+                  >
+                    <AddedCell source={source} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-2">
                       {/* A website that failed: read it again in one click (mockup) */}
                       {source.status === "failed" &&
@@ -483,6 +506,20 @@ function approvedText(source: KnowledgeSource, kind: string, version: number | n
  * and the pages that could not be read (partly ready or ready). Nothing for DOCX files,
  * learned answers, or before the worker reports pages.
  */
+/** "Laxmi (Knowledge editor)" and, smaller, "Approved by Aarti Goyal" (mockup). */
+function AddedCell({ source }: { source: KnowledgeSource }) {
+  const { added, reviewed } = sourceAddedLines(source);
+  if (!added && !reviewed) return <>—</>;
+  return (
+    <div className="flex flex-col">
+      {added ? <span className="truncate">{added}</span> : null}
+      {reviewed ? (
+        <span className="truncate text-xs text-nx-muted dark:text-[#9fc0c8]">{reviewed}</span>
+      ) : null}
+    </div>
+  );
+}
+
 function PageProgress({ source }: { source: KnowledgeSource }) {
   const progress = pageProgress(source);
   if (!progress) return null;
@@ -507,7 +544,7 @@ function PageProgress({ source }: { source: KnowledgeSource }) {
         </div>
       ) : null}
       {showFailed ? (
-        <p className="text-sm text-amber-800">
+        <p className="text-xs text-amber-800">
           {pagesText(progress.failed)} could not be read
           {source.status_detail ? `: ${source.status_detail}` : "."}
         </p>

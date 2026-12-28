@@ -52,7 +52,7 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="relative rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-cyan-400/35 dark:hover:text-white"
+        className="relative rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 lg:border-transparent lg:bg-transparent lg:text-[#cfe3e8] lg:hover:border-transparent lg:hover:bg-white/8 lg:hover:text-white dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-cyan-400/35 dark:hover:text-white lg:dark:border-transparent lg:dark:bg-transparent"
       >
         <svg
           aria-hidden="true"
@@ -77,7 +77,7 @@ export function NotificationBell() {
           id={panelId}
           role="region"
           aria-label="Notifications"
-          className="absolute right-0 z-30 mt-2 flex max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-slate-200 bg-white shadow-lg"
+          className="absolute right-0 z-30 mt-2 flex max-h-[70vh] w-96 text-nx-ink lg:right-auto lg:left-0 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-slate-200 bg-white shadow-lg"
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
             <h2 className="text-sm font-semibold">Notifications</h2>

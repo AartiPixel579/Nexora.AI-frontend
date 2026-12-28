@@ -1,25 +1,56 @@
 "use client";
 
-/** Install (F03; was "API keys", decision 0010): owners and admins create, rotate and revoke
- * keys, and copy the website code. */
+/**
+ * Install (F03; was "API keys", decision 0010), as in the redesign mockup: "Add to your
+ * website" in three steps (websites, code, check), and "Developer keys" where owners and
+ * admins create, rotate and revoke every key.
+ */
 import { useState } from "react";
 
 import { ApiKeyList } from "@/components/api-keys/ApiKeyList";
 import { CreateKeyForm } from "@/components/api-keys/CreateKeyForm";
 import { SecretOnce } from "@/components/api-keys/SecretOnce";
 import { Pagination } from "@/components/Pagination";
-import { Button, Card, FormMessage, Spinner } from "@/components/ui";
+import { WebsiteInstall } from "@/components/api-keys/WebsiteInstall";
+import { Button, Card, FormMessage, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { PAGE_SIZE, type ApiKeyWithSecret } from "@/lib/api";
 import { useApiKeys } from "@/lib/api-keys";
 import { errorMessage } from "@/lib/errors";
 import { usePermissions } from "@/lib/roles";
+import { useTenantSettings } from "@/lib/settings";
 
 export default function ApiKeysPage() {
   const can = usePermissions();
   if (!can("manageApiKeys")) {
     return <FormMessage kind="error">Only an owner or admin can manage API keys.</FormMessage>;
   }
-  return <ApiKeys />;
+  return <Install />;
+}
+
+type Tab = "website" | "developer";
+
+function Install() {
+  const [tab, setTab] = useState<Tab>("website");
+  const settings = useTenantSettings();
+  const bot = settings.data?.chatbot_name || "the chat";
+  return (
+    <>
+      <PageHeader
+        title="Install"
+        description={`Put ${bot} on your website in three steps. Developers can also connect your servers with a secret key.`}
+      />
+      <Segmented
+        label="Install"
+        value={tab}
+        options={[
+          { value: "website", label: "Add to your website" },
+          { value: "developer", label: "Developer keys" },
+        ]}
+        onChange={setTab}
+      />
+      {tab === "website" ? <WebsiteInstall bot={bot} /> : <ApiKeys />}
+    </>
+  );
 }
 
 function ApiKeys() {
@@ -37,15 +68,11 @@ function ApiKeys() {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          {/* "Install" in the menu and here (decision 0010); the page is restyled in part 3 */}
-          <h1 className="text-[30px] leading-tight font-semibold">Install</h1>
-          <p className="mt-1.5 text-[15px] text-slate-600">
-            Put the chat on your website with a publishable key; secret keys connect your own
-            servers.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
+          Website keys (pk_) run the chat on your websites; secret keys (sk_) connect your own
+          servers.
+        </p>
         {!creating && !secret ? (
           <Button className="shrink-0" onClick={() => setCreating(true)}>
             Create key

@@ -91,15 +91,18 @@ export type SourceFilters = {
   page: number;
   status?: KnowledgeSourceStatus;
   type?: KnowledgeSourceType;
+  /** Words in the name, address or file name (backend decision 0038) */
+  search?: string;
 };
 
-export function useSources({ page, status, type }: SourceFilters) {
+export function useSources({ page, status, type, search }: SourceFilters) {
+  const words = search?.trim() || undefined;
   return useQuery({
-    queryKey: [...SOURCES_KEY, { page, status, type }],
+    queryKey: [...SOURCES_KEY, { page, status, type, search: words }],
     queryFn: async () =>
       unwrap(
         await api.GET("/v1/knowledge-sources", {
-          params: { query: { page, page_size: PAGE_SIZE, status, type } },
+          params: { query: { page, page_size: PAGE_SIZE, status, type, search: words } },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -108,10 +111,10 @@ export function useSources({ page, status, type }: SourceFilters) {
   });
 }
 
-/** How many sources have this status (for the home page). */
-export function useSourceCount(status: KnowledgeSourceStatus, enabled: boolean) {
+/** How many sources have this status (all sources without one): home page, Knowledge tabs. */
+export function useSourceCount(status: KnowledgeSourceStatus | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: [...SOURCES_KEY, "count", status],
+    queryKey: [...SOURCES_KEY, "count", status ?? "all"],
     queryFn: async () =>
       unwrap(
         await api.GET("/v1/knowledge-sources", {
@@ -287,6 +290,29 @@ export function sourceAcknowledgement(source: KnowledgeSource): string {
     );
   }
   return parts.join(" · ");
+}
+
+/**
+ * The list's short "Added · approved" cell (mockup): who added the newest version, and who
+ * approved or rejected it ("Approved by Aarti Goyal"). The full text with dates is
+ * sourceAcknowledgement (shown on hover and in History).
+ */
+export function sourceAddedLines(source: KnowledgeSource): {
+  added: string | null;
+  reviewed: string | null;
+} {
+  if (source.version_added_at) {
+    const reviewer = source.version_reviewed_by?.name;
+    const verb = source.version_review === "rejected" ? "Rejected" : "Approved";
+    return {
+      added: actorText(source.version_added_by),
+      reviewed: source.version_review ? `${verb}${reviewer ? ` by ${reviewer}` : ""}` : null,
+    };
+  }
+  return {
+    added: source.created_by?.name ?? null,
+    reviewed: source.approved_by ? `Approved by ${source.approved_by.name}` : null,
+  };
 }
 
 /** Websites and documents have versions; learned answers do not. Deleted ones keep theirs. */

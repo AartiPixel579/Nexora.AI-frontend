@@ -37,7 +37,7 @@ describe("AppShell", () => {
         "Conversations",
         "Learned answers",
         "Analytics",
-        "Team",
+        "Team and query types",
         // decision 0033: the owner decides what each role can do
         "Roles and permissions",
       ],
@@ -66,7 +66,7 @@ describe("AppShell", () => {
       "Install",
       "Conversations",
       "Analytics",
-      "Team",
+      "Team and query types",
       "Roles and permissions",
     ]);
   });
@@ -166,7 +166,7 @@ describe("AppShell", () => {
     await user.click(await screen.findByRole("button", { name: "Open menu" }));
 
     const panel = screen.getByRole("dialog", { name: "Menu" });
-    await user.click(within(panel).getByRole("link", { name: "Team" }));
+    await user.click(within(panel).getByRole("link", { name: "Team and query types" }));
 
     expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   });

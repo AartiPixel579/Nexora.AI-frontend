@@ -7,7 +7,8 @@
  * "Unanswered questions" tab), the answer waits here. Knowledge editors can edit it; an owner or admin approves it into Knowledge (then the
  * assistant answers that question itself) or rejects it.
  */
-import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState, type ReactNode } from "react";
 
 import { CandidateList } from "@/components/candidates/CandidateList";
 import { UnansweredList } from "@/components/candidates/UnansweredList";
@@ -43,12 +44,32 @@ export default function LearnedAnswersPage() {
   if (!can("reviewCandidates")) {
     return <FormMessage kind="error">Your role has no access to learned answers.</FormMessage>;
   }
-  return <LearnedAnswers canApprove={can("approveCandidates")} canWrite={can("writeAnswers")} />;
+  const props = { canApprove: can("approveCandidates"), canWrite: can("writeAnswers") };
+  // ?tab=unanswered (home page "Write an answer") reads search params: needs Suspense
+  return (
+    <Suspense fallback={<LearnedAnswers {...props} />}>
+      <LearnedAnswersFromUrl {...props} />
+    </Suspense>
+  );
 }
 
-function LearnedAnswers({ canApprove, canWrite }: { canApprove: boolean; canWrite: boolean }) {
+function LearnedAnswersFromUrl(props: { canApprove: boolean; canWrite: boolean }) {
+  const wanted = useSearchParams()?.get("tab");
+  const initialTab: TabId = wanted === "unanswered" && props.canWrite ? "unanswered" : "pending";
+  return <LearnedAnswers key={initialTab} {...props} initialTab={initialTab} />;
+}
+
+function LearnedAnswers({
+  canApprove,
+  canWrite,
+  initialTab = "pending",
+}: {
+  canApprove: boolean;
+  canWrite: boolean;
+  initialTab?: TabId;
+}) {
   const [page, setPage] = useState(1);
-  const [tabId, setTabId] = useState<TabId>("pending");
+  const [tabId, setTabId] = useState<TabId>(initialTab);
   const status: CandidateStatus = tabId === "unanswered" ? "pending" : tabId;
   const candidates = useCandidates({ page, status });
   // The last 30 days, fixed when the page opens

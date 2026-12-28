@@ -46,6 +46,8 @@ export type UsageMetric = CoreSchemas["UsageMetric"];
 /** Roles and permissions decided by the owner (decision 0033) */
 export type CompanyRole = CoreSchemas["CompanyRole"];
 export type PermissionInfo = CoreSchemas["Permission"];
+/** Analytics per day (decision 0038) */
+export type DayCount = CoreSchemas["DayCount"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */
 export const PAGE_SIZE = 20;

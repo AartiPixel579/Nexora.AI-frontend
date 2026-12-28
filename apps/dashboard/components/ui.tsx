@@ -96,9 +96,9 @@ export function FormMessage({
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="nexora-glass rounded-2xl px-6 py-[22px]">
+    <section className="nexora-glass rounded-2xl px-5 py-4">
       {title ? (
-        <h2 className="mb-4 text-[17px] font-semibold text-nx-ink dark:text-white">{title}</h2>
+        <h2 className="mb-3 text-base font-semibold text-nx-ink dark:text-white">{title}</h2>
       ) : null}
       {children}
     </section>
@@ -116,16 +116,16 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
       <div className="min-w-0">
-        <h1 className="text-[30px] leading-tight font-semibold text-nx-ink dark:text-white">
+        <h1 className="text-[28px] leading-tight font-semibold text-nx-ink dark:text-white">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 text-[15px] text-nx-muted dark:text-[#9fc0c8]">{description}</p>
+          <p className="mt-1 text-sm text-nx-muted dark:text-[#9fc0c8]">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2.5">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap gap-2.5">{actions}</div> : null}
     </header>
   );
 }
@@ -142,5 +142,74 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
       />
       <span className="text-sm">{label}</span>
     </div>
+  );
+}
+
+/**
+ * Tabs as one pill bar (mockup: "All sources · 4 | Waiting for approval · 0 | Failed · 2").
+ * Each choice is a button with aria-pressed; the count is optional.
+ */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string; count?: number | null }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex w-fit flex-wrap gap-0.5 rounded-xl bg-[#e8eef0] p-1 dark:bg-white/6"
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            className={`rounded-[9px] px-3.5 py-1.5 text-sm transition-colors ${
+              on
+                ? "bg-white font-semibold text-nx-ink shadow-sm dark:bg-nx-navy dark:text-white"
+                : "text-nx-muted hover:text-nx-ink dark:text-[#9fc0c8] dark:hover:text-white"
+            }`}
+          >
+            {option.label}
+            {option.count !== undefined && option.count !== null ? ` · ${option.count}` : ""}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A search box with a hidden label (mockup: "Search sources"). */
+export function SearchField({
+  label,
+  value,
+  onChange,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <input
+      type="search"
+      aria-label={label}
+      placeholder={label}
+      value={value}
+      maxLength={200}
+      onChange={(event) => onChange(event.target.value)}
+      className={`min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 text-sm dark:border-[#2a4b55] dark:bg-nx-navy ${className}`}
+    />
   );
 }

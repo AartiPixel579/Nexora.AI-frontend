@@ -5,6 +5,19 @@ export function formatDate(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** "Dec 23, 3:18 PM" for lists (mockup): no year in the current year. */
+export function formatShort(iso: string | null | undefined, now: Date = new Date()): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 /** "23 Jan 2027": a day without the time (restore deadlines). */
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return "—";

@@ -56,6 +56,21 @@ export function useTickets(filter: InboxFilter, page: number) {
   });
 }
 
+/** How many handed-over chats are open, for everyone (home page card, mockup). */
+export function useOpenTicketCount(enabled: boolean) {
+  return useQuery({
+    queryKey: [...TICKETS_KEY, "open-count"],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/tickets", {
+          params: { query: { status: "open", page: 1, page_size: 1 } },
+        }),
+      ).total,
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
 /** How many chats wait for someone in my query types (the menu's badge). */
 export function useWaitingCount(enabled: boolean) {
   return useQuery({

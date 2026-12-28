@@ -77,6 +77,21 @@ export function formatDuration(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
+/** Answer rate 0..1 -> "84%"; null (no messages) -> "—". */
+export function formatRate(rate: number | null | undefined): string {
+  if (rate === null || rate === undefined) return "—";
+  return `${Math.round(rate * 100)}%`;
+}
+
+/** The browser's time zone ("Asia/Kolkata"), for counting days as the user sees them. */
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
 /** Plan name for people: "pro" -> "Pro". */
 export function planLabel(plan: string): string {
   return plan.charAt(0).toUpperCase() + plan.slice(1);
@@ -96,6 +111,18 @@ export function useSummary(period: Period, enabled = true) {
     queryKey: [...ANALYTICS_KEY, "summary", period],
     queryFn: async () =>
       unwrap(await api.GET("/v1/analytics/summary", { params: { query: period } })),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Conversations, messages and unanswered questions per day (backend decision 0038). */
+export function useDaily(period: Period, enabled = true) {
+  const tz = browserTimeZone();
+  return useQuery({
+    queryKey: [...ANALYTICS_KEY, "daily", period, tz],
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/analytics/daily", { params: { query: { ...period, tz } } })),
     placeholderData: keepPreviousData,
     enabled,
   });
