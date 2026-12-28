@@ -97,7 +97,7 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
     setError(null);
     setSending(true);
     const pending: ChatMessage = {
-      id: `pending-${Date.now()}`,
+      id: pendingId(),
       role: "user",
       content: question,
       sources: [],
@@ -369,4 +369,10 @@ function LanguageBadge({ languages }: { languages: string[] }) {
       ) : null}
     </div>
   );
+}
+
+/** A temporary id for the visitor's message until the server answers (outside the component,
+ * so the React compiler's purity check is satisfied). */
+function pendingId(): string {
+  return `pending-${Date.now()}`;
 }
