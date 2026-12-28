@@ -75,6 +75,23 @@ describe("ChatWindow", () => {
     expect(new URL(api.calls(CONFIG)[0].url).searchParams.get("key")).toBe(KEY);
   });
 
+  it("shows the Nexora.ai mascot without a picture, and the picture when chosen (0039)", async () => {
+    backend({ [CONFIG]: () => json({ ...config, avatar: "mascot", logo_url: null }) });
+    const { container, unmount } = render(<ChatWindow publishableKey={KEY} />);
+
+    await screen.findByRole("heading", { name: "Asha" });
+    expect(container.querySelector('[data-avatar="mascot"]')).not.toBeNull();
+    unmount();
+
+    backend({
+      [CONFIG]: () => json({ ...config, avatar: "logo", logo_url: "https://files.test/l.png" }),
+    });
+    const second = render(<ChatWindow publishableKey={KEY} />);
+    await screen.findByRole("heading", { name: "Asha" });
+    expect(second.container.querySelector('[data-avatar="mascot"]')).toBeNull();
+    expect(second.container.querySelector('img[src="https://files.test/l.png"]')).not.toBeNull();
+  });
+
   it("keeps the message box readable on any page (its own white background and dark text)", async () => {
     backend({ [CONFIG]: () => json(config) });
     render(<ChatWindow publishableKey={KEY} embedded />);

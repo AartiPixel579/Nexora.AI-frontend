@@ -199,7 +199,7 @@ describe("BrandingForm", () => {
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
 
     const identity = screen.getByRole("group", { name: /^Identity/ });
-    expect(within(identity).getByLabelText("Logo")).toBeInTheDocument();
+    expect(within(identity).getByRole("radio", { name: "Nexora.ai mascot" })).toBeChecked();
     const look = screen.getByRole("group", { name: /^Look/ });
     expect(within(look).getByLabelText("Brand colour")).toBeInTheDocument();
     const greeting = screen.getByRole("group", { name: /^Greeting/ });
@@ -303,10 +303,52 @@ describe("BrandingForm", () => {
     renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
 
     const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "logo.png", { type: "image/png" });
+    await user.click(screen.getByRole("radio", { name: "Upload a picture" }));
     await user.upload(screen.getByLabelText("Logo"), big);
 
     expect(await screen.findByText("The logo can be at most 2 MB.")).toBeInTheDocument();
     expect(backend.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("chat picture: Nexora.ai mascot or an uploaded picture (backend 0039)", () => {
+  const WITH_LOGO: TenantSettings = {
+    ...SETTINGS,
+    logo_url: "https://files.test/logo.png",
+    avatar: "logo",
+  };
+
+  it("shows the upload only for 'Upload a picture'", async () => {
+    const user = userEvent.setup();
+    renderForm(<BrandingForm settings={SETTINGS} canEdit sections={["branding"]} />);
+
+    expect(screen.queryByLabelText("Logo")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Nexora.ai mascot" })).toBeInTheDocument(); // preview
+
+    await user.click(screen.getByRole("radio", { name: "Upload a picture" }));
+
+    expect(screen.getByLabelText("Logo")).toBeInTheDocument();
+    expect(
+      screen.getByText("Choose a picture to upload, or use the Nexora.ai mascot."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(); // no picture yet
+  });
+
+  it("choosing the mascot keeps the uploaded picture for later", async () => {
+    const backend = mockFetch({ [PATCH]: () => json({ ...WITH_LOGO, avatar: "mascot" }) });
+    const user = userEvent.setup();
+    renderForm(<BrandingForm settings={WITH_LOGO} canEdit sections={["branding"]} />);
+
+    expect(screen.getByRole("radio", { name: "Upload a picture" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Nexora.ai mascot" }));
+    expect(screen.queryByLabelText("Logo")).not.toBeInTheDocument();
+    expect(screen.getByText(/Your uploaded picture is kept/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(backend.calls(PATCH)).toHaveLength(1));
+    const sent = await backend.calls(PATCH)[0].json();
+    expect(sent.avatar).toBe("mascot");
+    expect(sent).not.toHaveProperty("logo_object_key"); // the logo is not removed
   });
 });
 
@@ -321,6 +363,7 @@ describe("buildChange", () => {
     languages: ["en" as const],
     default_language: "en" as const,
     logoPreview: null,
+    avatar: "mascot" as const,
   };
 
   it("trims texts and sends an empty tagline as null", () => {

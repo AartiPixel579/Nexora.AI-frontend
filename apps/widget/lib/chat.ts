@@ -14,6 +14,8 @@ export type Colors = { primary: string; secondary: string; background: string; t
 export type WidgetConfig = {
   display_name: string;
   logo_url: string | null;
+  /** "mascot" or "logo" (backend 0039); logo_url is null while the mascot is chosen */
+  avatar?: "mascot" | "logo";
   colors: Colors;
   chatbot_name: string;
   welcome_message: string;

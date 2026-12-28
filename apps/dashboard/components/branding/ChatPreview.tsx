@@ -78,7 +78,16 @@ export function ChatPreview({
                 alt={`${branding.display_name} logo`}
                 className="h-8 w-8 rounded bg-white object-contain"
               />
-            ) : null}
+            ) : (
+              // No picture chosen: the Nexora.ai mascot (backend 0039)
+              <span
+                role="img"
+                aria-label="Nexora.ai mascot"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15"
+              >
+                <RobotHead size={26} />
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate font-semibold">{branding.chatbot_name || "Assistant"}</p>
               {branding.tagline ? (
@@ -146,9 +155,9 @@ export function ChatPreview({
 }
 
 /** The website chat button's robot (the same drawing as in widget.js). */
-function RobotHead() {
+function RobotHead({ size = 36 }: { size?: number }) {
   return (
-    <svg width="36" height="36" viewBox="0 0 64 64">
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <line x1="32" y1="6" x2="32" y2="14" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round" />
       <circle cx="32" cy="6" r="4" fill="#FBBF24" />
       <rect x="5" y="27" width="7" height="16" rx="3.5" fill="#F97316" />

@@ -2120,9 +2120,10 @@ export interface components {
             display_name: string;
             /**
              * Format: uri
-             * @description Short-lived download URL, built from logo_object_key.
+             * @description Short-lived download URL, built from logo_object_key. Kept while the mascot is chosen, so the picture can be used again without a new upload (decision 0039).
              */
             logo_url: string | null;
+            avatar: components["schemas"]["Avatar"];
             colors: components["schemas"]["Colors"];
             chatbot_name: string;
             welcome_message: string;
@@ -2150,8 +2151,9 @@ export interface components {
             expected_version: number;
             change_note?: string | null;
             display_name?: string;
-            /** @description From /v1/tenant/logo-upload-url; null removes the logo. */
+            /** @description From /v1/tenant/logo-upload-url; null removes the logo (then the mascot is shown). A new logo without `avatar` chooses "logo" (decision 0039). */
             logo_object_key?: string | null;
+            avatar?: components["schemas"]["Avatar"];
             colors?: components["schemas"]["Colors"];
             chatbot_name?: string;
             welcome_message?: string;
@@ -2204,10 +2206,19 @@ export interface components {
         RollbackRequest: {
             change_note?: string | null;
         };
+        /**
+         * @description What the chat shows as its picture (decision 0039): the Nexora.ai mascot, or the uploaded logo. "logo" needs a logo (`400` on avatar otherwise).
+         * @enum {string}
+         */
+        Avatar: "mascot" | "logo";
         WidgetConfig: {
             display_name: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description Null while the mascot is chosen (decision 0039).
+             */
             logo_url: string | null;
+            avatar: components["schemas"]["Avatar"];
             colors: components["schemas"]["Colors"];
             chatbot_name: string;
             welcome_message: string;
