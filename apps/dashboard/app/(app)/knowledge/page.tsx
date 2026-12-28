@@ -52,7 +52,7 @@ function Knowledge({
   const [type, setType] = useState<KnowledgeSourceType | "">("");
   const statusId = useId();
   const typeId = useId();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"url" | "file" | null>(null);
   const [added, setAdded] = useFlash<string>();
   const sources = useSources({ page, status: status || undefined, type: type || undefined });
   const moving = sources.data?.items.some(isMoving) ?? false;
@@ -63,7 +63,14 @@ function Knowledge({
         title="Knowledge"
         description="Websites and documents your assistant answers from. New sources and new versions wait for an owner or admin to approve them."
         actions={
-          canEdit && !adding ? <Button onClick={() => setAdding(true)}>Add source</Button> : null
+          canEdit && !adding ? (
+            <>
+              <Button variant="secondary" onClick={() => setAdding("url")}>
+                Add website
+              </Button>
+              <Button onClick={() => setAdding("file")}>Upload documents</Button>
+            </>
+          ) : null
         }
       />
       <KnowledgeTabs />
@@ -77,13 +84,14 @@ function Knowledge({
       {adding ? (
         <Card title="Add a source">
           <AddSourceForm
+            initialTab={adding}
             onAdded={(name) => {
               setAdded(name);
-              setAdding(false);
+              setAdding(null);
             }}
           />
           <div className="mt-3">
-            <Button variant="secondary" onClick={() => setAdding(false)}>
+            <Button variant="secondary" onClick={() => setAdding(null)}>
               Close
             </Button>
           </div>
@@ -126,9 +134,9 @@ function Knowledge({
             className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
           >
             <option value="">All</option>
-            <option value="url">Websites</option>
-            <option value="file">Documents</option>
-            <option value="learned_answer">Learned answers</option>
+            <option value="url">Website</option>
+            <option value="file">Document</option>
+            <option value="learned_answer">Learned answer</option>
           </select>
         </div>
         {moving ? (

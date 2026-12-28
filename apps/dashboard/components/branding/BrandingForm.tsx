@@ -419,7 +419,6 @@ export function BrandingForm({
                 welcome_message: draft.welcome_message,
                 tagline: draft.tagline || null,
                 suggested_questions: draft.suggested_questions.filter((item) => item.trim()),
-                languages: draft.languages,
                 colors: draft.colors,
                 logoUrl: draft.logoPreview,
               }}

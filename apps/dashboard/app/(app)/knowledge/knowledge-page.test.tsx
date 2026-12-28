@@ -55,7 +55,7 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    await user.click(await screen.findByRole("button", { name: "Add source" }));
+    await user.click(await screen.findByRole("button", { name: "Add website" }));
     await user.type(screen.getByLabelText("Website address"), "https://www.acme.com/help");
     await user.type(screen.getByLabelText("Name"), "Help centre");
     await user.click(screen.getByRole("button", { name: "Add source" }));
@@ -83,8 +83,9 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    await user.click(await screen.findByRole("button", { name: "Add source" }));
-    await user.click(screen.getByRole("tab", { name: "Document" }));
+    // "Upload documents" opens the form on the Document tab (decision 0015)
+    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
+    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
     await user.upload(
       screen.getByLabelText("Document", { selector: "input" }),
       new File(["%PDF"], "Price list.pdf", { type: PDF }),
@@ -112,8 +113,9 @@ describe("Knowledge page", () => {
     const user = userEvent.setup({ applyAccept: false });
     renderWithProviders(<KnowledgePage />);
 
-    await user.click(await screen.findByRole("button", { name: "Add source" }));
-    await user.click(screen.getByRole("tab", { name: "Document" }));
+    // "Upload documents" opens the form on the Document tab (decision 0015)
+    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
+    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
     await user.upload(
       screen.getByLabelText("Document", { selector: "input" }),
       new File(["x"], "photo.png", { type: "image/png" }),
@@ -133,8 +135,9 @@ describe("Knowledge page", () => {
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
-    await user.click(await screen.findByRole("button", { name: "Add source" }));
-    await user.click(screen.getByRole("tab", { name: "Document" }));
+    // "Upload documents" opens the form on the Document tab (decision 0015)
+    await user.click(await screen.findByRole("button", { name: "Upload documents" }));
+    expect(screen.getByRole("tab", { name: "Document" })).toHaveAttribute("aria-selected", "true");
     await user.upload(
       screen.getByLabelText("Document", { selector: "input" }),
       new File(["%PDF"], "big.pdf", { type: PDF }),
@@ -377,7 +380,9 @@ describe("Knowledge page", () => {
 
     const row = await screen.findByRole("row", { name: "Help centre" });
     expect(row).toHaveTextContent("Why it failed: The website could not be reached.");
-    expect(row).toHaveTextContent("the chatbot still answers from version 1");
+    expect(row).toHaveTextContent("The chatbot still answers from version 1");
+    // a website that failed can be read again in one click (decision 0015)
+    expect(within(row).getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("reads a website again (new version, no file)", async () => {
@@ -454,7 +459,8 @@ describe("Knowledge page", () => {
     const row = await screen.findByRole("row", { name: "Help centre" });
     expect(within(row).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Edit" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add source" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add website" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload documents" })).toBeInTheDocument();
   });
 
   it("is not open to old viewer accounts (decision 0011)", async () => {

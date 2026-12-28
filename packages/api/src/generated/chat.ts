@@ -352,6 +352,10 @@ export interface components {
             last_message_at: string | null;
             /** @description Messages in the conversation (all roles). */
             message_count?: number;
+            /** @description Assistant answers in it that could not answer (decision 0037). */
+            unanswered_count?: number;
+            /** @description The visitor's first message, after the privacy layers (decision 0037). */
+            first_question?: string | null;
         };
         ConversationList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Conversation"][];
@@ -422,6 +426,12 @@ export interface components {
              * @description Assistant answers to voice notes: get a play link with GET /v1/voice/audio/{id} on voice-service (kept 24 hours; 404 if expired or text-to-speech failed). Otherwise null.
              */
             audio_id: string | null;
+            /**
+             * @description True on an assistant answer that could not answer the question ("I don't know"),
+             *     reported to core as an unanswered question (decision 0037). The dashboard offers
+             *     "Write an answer" under it. False otherwise and on messages from before 0037.
+             */
+            unanswered?: boolean;
         };
         MessageList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Message"][];
@@ -663,6 +673,8 @@ export interface operations {
                 /** @description Only conversations with a message before this time. */
                 to?: string;
                 channel?: "widget" | "api";
+                /** @description true = only conversations with an answer the assistant could not give (decision 0037). */
+                unanswered?: boolean;
                 /** @description Page number, starting at 1. */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page. */

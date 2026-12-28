@@ -102,9 +102,10 @@ export function useSummary(period: Period, enabled = true) {
 }
 
 /** Questions the chatbot could not answer, most frequent first (already privacy-cleaned). */
-export function useUnansweredQuestions(period: Period, page: number) {
+export function useUnansweredQuestions(period: Period, page: number, enabled = true) {
   return useQuery({
     queryKey: [...ANALYTICS_KEY, "unanswered", period, page],
+    enabled,
     queryFn: async () =>
       unwrap(
         await api.GET("/v1/analytics/unanswered-questions", {

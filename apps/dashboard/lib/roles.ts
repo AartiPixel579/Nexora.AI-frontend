@@ -34,6 +34,8 @@ const RULES = {
   reviewCandidates: ["owner", "admin", "knowledge_editor"],
   /** Approve or reject a learned answer: owner and admin only (backend 0013 update, BRD) */
   approveCandidates: ["owner", "admin"],
+  /** Write an answer to an unanswered question; it waits for review (backend 0037) */
+  writeAnswers: ["owner", "admin", "knowledge_editor"],
   /** Analytics and plan usage (/v1/analytics/*, /v1/usage, F11) */
   viewAnalytics: ["owner", "admin"],
   /** Chat history with the sources of each answer (chat-service; handoff specialists) */
@@ -52,7 +54,7 @@ export type Permission = keyof typeof RULES;
 
 /** Permissions a hidden feature takes away from every role (backend decision 0031). */
 const HIDDEN_PERMISSIONS: Partial<Record<HiddenFeature, readonly Permission[]>> = {
-  learned_answers: ["reviewCandidates", "approveCandidates"],
+  learned_answers: ["reviewCandidates", "approveCandidates", "writeAnswers"],
   human_handoff: ["manageQueryTypes", "answerHandoffs", "viewHandoffInbox"],
 };
 
