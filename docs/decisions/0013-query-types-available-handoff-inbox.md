@@ -8,7 +8,7 @@
 
 ## Decision
 
-### Part a: query types and Available (this PR)
+### Part a: query types and Available (PR #52)
 
 - **Team > Query types** (owners and admins, permission `manageQueryTypes`): a section below
   the team list. Each type shows its description, example question, number of open chats and
@@ -31,6 +31,27 @@
 - **Hidden features (0031):** while `human_handoff` is hidden, neither the section nor the
   switch is shown, and nothing is called.
 
-### Part b: Handoff inbox (next PR)
+### Part b: Handoff inbox
 
-To be added here with the inbox PR.
+- **Own page `/handoff`** ("Handoff inbox", Operate group, before Conversations) for owners,
+  admins and Handoff specialists (permission `viewHandoffInbox`). The menu shows how many
+  chats wait in your types (owners and specialists). The bell's "assigned to you" and
+  "waiting" items open `/handoff?ticket=<id>`.
+- **List:** tabs Waiting / In progress / Resolved, a query type filter, and "Only my types
+  and my chats" (`mine=true`, ticked for Handoff specialists). Each row: type, reason ("Not in
+  the knowledge", "Asked for a person", "Sensitive topic"), the visitor's question, who is
+  answering or "Waiting for someone". Asked again every 5 seconds.
+- **One chat:** the question, **Mira's summary**, and the conversation, which asks every 5
+  seconds only for newer messages (`?after=`). Actions:
+  - "Take this chat" (owners and specialists, when nobody has it): the visitor reads
+    "… has joined the chat.";
+  - the reply box (only for the person it is assigned to): the visitor reads it in the chat;
+    "Use Mira's suggestion" when one exists;
+  - "Resolve": "Offer my answer as knowledge" is ticked by default (it then waits in Learned
+    answers); "My answer only fits this visitor's case" turns that off; an optional note;
+  - "Reopen" (the person it was assigned to, owners and admins);
+  - "Move to another type": it goes to an available specialist of that type, or waits.
+    The backend's own messages are shown for its rules (resolved, not yours).
+- **Admins** see the ticket, summary and actions, but not the conversation ("Only owners and
+  Handoff specialists read the conversation."), as in the backend contract.
+- Hidden, with its menu link, while `human_handoff` is hidden (0031).
