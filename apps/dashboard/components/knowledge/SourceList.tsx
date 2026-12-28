@@ -13,7 +13,7 @@ import { useId, useRef, useState } from "react";
 
 import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatDate } from "@/lib/format";
 import {
   DOCUMENT_TYPES,
   canHaveNewVersion,
@@ -48,6 +48,17 @@ const SOURCE_CONFLICT =
   "This source changed in the meantime (perhaps someone else just acted on it). The list has been reloaded.";
 
 const TYPE_LABELS = { url: "Website", file: "Document", learned_answer: "Learned answer" } as const;
+
+/** The small badge in front of a source's name, as in the mockup (decision 0015). */
+function typeBadge(source: KnowledgeSource): string {
+  if (source.type === "url") return "WEB";
+  if (source.type === "learned_answer") return "Q&A";
+  const extension = source.file_name?.split(".").pop()?.toLowerCase() ?? "";
+  if (extension === "pdf") return "PDF";
+  if (extension === "doc" || extension === "docx") return "DOC";
+  if (extension === "txt" || extension === "md") return "TXT";
+  return "FILE";
+}
 
 type Props = {
   sources: KnowledgeSource[];
@@ -158,13 +169,10 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
       {/* Scrolls sideways only on small screens, so the row menus are never cut off */}
       <div className="rounded-2xl border border-nx-line bg-white max-lg:overflow-x-auto dark:border-nx-line-dark dark:bg-nx-card-dark">
         <table className="w-full text-left text-sm max-lg:min-w-[720px]">
-          <thead className="[&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl bg-nx-page text-xs font-semibold tracking-wide text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
+          <thead className="[&>tr>th:first-child]:rounded-tl-2xl [&>tr>th:last-child]:rounded-tr-2xl bg-nx-page text-xs font-semibold tracking-wide whitespace-nowrap text-nx-muted uppercase dark:bg-[#0d222a] dark:text-[#9fc0c8]">
             <tr>
               <th scope="col" className="px-4 py-3">
-                Name
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Type
+                Source
               </th>
               <th scope="col" className="px-4 py-3">
                 Status
@@ -173,7 +181,10 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                 Pieces
               </th>
               <th scope="col" className="px-4 py-3">
-                Version
+                Last read
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Added · approved
               </th>
               <th scope="col" className="px-4 py-3 text-right">
                 <span className="sr-only">Actions</span>
@@ -189,8 +200,15 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
               return (
                 <tr key={source.id} aria-label={source.name} className="align-top">
                   <td className="px-4 py-3">
-                    <div className="flex max-w-[28rem] flex-col gap-1.5">
-                      <span className="font-semibold text-nx-ink dark:text-white">
+                    <div className="flex max-w-[26rem] flex-col gap-1.5">
+                      <span className="flex items-center gap-2 font-semibold text-nx-ink dark:text-white">
+                        <span
+                          title={TYPE_LABELS[source.type]}
+                          className="rounded-md bg-nx-tint px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-nx-teal dark:bg-[#16424d] dark:text-nx-cyan"
+                        >
+                          <span aria-hidden="true">{typeBadge(source)}</span>
+                          <span className="sr-only">{TYPE_LABELS[source.type]}</span>
+                        </span>
                         {source.name}
                       </span>
                       <span className="text-xs break-all text-nx-muted dark:text-[#9fc0c8]">
@@ -208,10 +226,15 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                             .filter(Boolean)
                             .join(" · ")
                         )}
+                        {" · "}version {source.version}
                       </span>
-                      <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
-                        {sourceAcknowledgement(source)}
-                      </span>
+                      {source.active_version !== null &&
+                      source.active_version !== source.version ? (
+                        <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                          The chatbot still answers from version {source.active_version} until this
+                          one is ready.
+                        </span>
+                      ) : null}
                       {restoreText(source) ? (
                         <p className="text-sm text-slate-700 dark:text-[#cfe0e5]">
                           {restoreText(source)}
@@ -273,23 +296,32 @@ export function SourceList({ sources, canEdit, canReview }: Props) {
                       ) : null}
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-nx-muted dark:text-[#9fc0c8]">
-                    {TYPE_LABELS[source.type]}
-                  </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <StatusBadge status={source.status} />
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-nx-ink tabular-nums dark:text-white">
                     {source.chunk_count !== null ? `${source.chunk_count} pieces` : "—"}
                   </td>
-                  <td className="px-4 py-3 text-xs text-nx-muted dark:text-[#9fc0c8]">
-                    Version {source.version}
-                    {source.active_version !== null && source.active_version !== source.version
-                      ? ` (the chatbot still answers from version ${source.active_version} until this one is ready)`
-                      : ""}
+                  <td className="px-4 py-3 text-xs whitespace-nowrap text-nx-muted dark:text-[#9fc0c8]">
+                    {source.last_ingested_at ? formatDate(source.last_ingested_at) : "—"}
+                  </td>
+                  <td className="max-w-[16rem] px-4 py-3 text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    {sourceAcknowledgement(source)}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
+                      {/* A website that failed: read it again in one click (mockup) */}
+                      {source.status === "failed" &&
+                      source.type === "url" &&
+                      editable &&
+                      canHaveNewVersion(source) ? (
+                        <Button
+                          variant="secondary"
+                          onClick={() => setPending({ action: "recrawl", source })}
+                        >
+                          Retry
+                        </Button>
+                      ) : null}
                       {canReview && source.status === "pending" ? (
                         <>
                           <Button

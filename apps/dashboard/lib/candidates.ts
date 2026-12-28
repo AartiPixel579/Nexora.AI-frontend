@@ -12,6 +12,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PAGE_SIZE, api, type CandidateStatus, type KnowledgeCandidate } from "./api";
+import { ANALYTICS_KEY } from "./analytics";
 import { unwrap } from "./errors";
 import { SOURCES_KEY } from "./knowledge";
 import { NOTIFICATIONS_KEY } from "./notifications";
@@ -81,6 +82,8 @@ function useRefresh() {
       queryClient.invalidateQueries({ queryKey: CANDIDATES_KEY }),
       queryClient.invalidateQueries({ queryKey: SOURCES_KEY }),
       queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+      // unanswered questions show whether they have an answer (backend 0037)
+      queryClient.invalidateQueries({ queryKey: ANALYTICS_KEY }),
     ]);
 }
 
@@ -128,6 +131,16 @@ export function useRejectCandidate() {
           body: noteBody(note),
         }),
       ),
+    onSettled: refresh,
+  });
+}
+
+/** Write an answer to an unanswered question (backend 0037): it waits for review. */
+export function useWriteAnswer() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (body: { question: string; answer: string }) =>
+      unwrap(await api.POST("/v1/knowledge-candidates", { body })),
     onSettled: refresh,
   });
 }

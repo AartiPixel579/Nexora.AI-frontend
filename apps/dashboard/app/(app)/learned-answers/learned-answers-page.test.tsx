@@ -316,4 +316,97 @@ describe("Learned answers page", () => {
     );
     expect(backend.keys()).not.toContain(LIST);
   });
+
+  describe("Unanswered questions (backend 0037)", () => {
+    const UNANSWERED = "GET /api/core/v1/analytics/unanswered-questions";
+    const WRITE = "POST /api/core/v1/knowledge-candidates";
+    const unansweredPage = (items: Record<string, unknown>[]) =>
+      json({ page: 1, page_size: 20, total: items.length, items });
+    const asked = (question: string, learned_answer: unknown = null, count = 3) => ({
+      question,
+      count,
+      last_asked_at: "2026-12-23T09:00:00Z",
+      learned_answer,
+    });
+
+    it("lists them with how often they were asked and what is already answered", async () => {
+      mockFetch({
+        ...sessionAs("knowledge_editor"),
+        [LIST]: () => page([]),
+        [UNANSWERED]: () =>
+          unansweredPage([
+            asked("Do you ship to Nepal?"),
+            asked("Is it free?", { id: "k1", status: "pending" }, 1),
+            asked("Open on Sunday?", { id: "k2", status: "approved" }),
+          ]),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<LearnedAnswersPage />);
+
+      const tabNames = (await screen.findAllByRole("tab")).map((tab) => tab.textContent);
+      expect(tabNames[1]).toMatch(/^Unanswered questions/);
+      await user.click(await screen.findByRole("tab", { name: "Unanswered questions · 3" }));
+
+      const nepal = within(await screen.findByRole("listitem", { name: "Do you ship to Nepal?" }));
+      expect(nepal.getByText(/^Asked 3 times · last/)).toBeInTheDocument();
+      expect(nepal.getByRole("button", { name: "Write an answer" })).toBeEnabled();
+      const free = within(screen.getByRole("listitem", { name: "Is it free?" }));
+      expect(free.getByText("Answer waiting for review")).toBeInTheDocument();
+      expect(free.getByText(/^Asked 1 time · last/)).toBeInTheDocument();
+      expect(free.queryByRole("button", { name: "Write an answer" })).toBeNull();
+      const sunday = within(screen.getByRole("listitem", { name: "Open on Sunday?" }));
+      expect(sunday.getByText("Answered")).toBeInTheDocument();
+    });
+
+    it("writes an answer that then waits for review", async () => {
+      const backend = mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: () => page([]),
+        [UNANSWERED]: [
+          () => unansweredPage([asked("Do you ship to Nepal?")]),
+          () => unansweredPage([asked("Do you ship to Nepal?", { id: "k9", status: "pending" })]),
+        ],
+        [WRITE]: () => json(candidate({ id: "k9", origin: "written" }), 201),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<LearnedAnswersPage />);
+      await user.click(await screen.findByRole("tab", { name: /^Unanswered questions/ }));
+
+      const item = within(await screen.findByRole("listitem", { name: "Do you ship to Nepal?" }));
+      await user.click(item.getByRole("button", { name: "Write an answer" }));
+      const form = within(screen.getByRole("form", { name: "Write an answer" }));
+      expect(form.getByLabelText("Question")).toHaveValue("Do you ship to Nepal?");
+      expect(form.getByRole("button", { name: "Send for review" })).toBeDisabled();
+      await user.type(form.getByLabelText("Answer"), "Yes, in about 5 days.");
+      await user.click(form.getByRole("button", { name: "Send for review" }));
+
+      expect(
+        await screen.findByText(/Your answer to .Do you ship to Nepal\?. is waiting for review./),
+      ).toBeInTheDocument();
+      expect(await backend.calls(WRITE)[0].json()).toEqual({
+        question: "Do you ship to Nepal?",
+        answer: "Yes, in about 5 days.",
+      });
+      expect(await screen.findByText("Answer waiting for review")).toBeInTheDocument();
+    });
+
+    it("explains when an answer to the same question is already waiting (409)", async () => {
+      mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: () => page([]),
+        [UNANSWERED]: () => unansweredPage([asked("Do you ship to Nepal?")]),
+        [WRITE]: () => apiError(409, "conflict"),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<LearnedAnswersPage />);
+      await user.click(await screen.findByRole("tab", { name: /^Unanswered questions/ }));
+      const item = within(await screen.findByRole("listitem", { name: "Do you ship to Nepal?" }));
+      await user.click(item.getByRole("button", { name: "Write an answer" }));
+      const form = within(screen.getByRole("form", { name: "Write an answer" }));
+      await user.type(form.getByLabelText("Answer"), "Yes.");
+      await user.click(form.getByRole("button", { name: "Send for review" }));
+
+      expect(await form.findByText(/already waiting for review/)).toBeInTheDocument();
+    });
+  });
 });

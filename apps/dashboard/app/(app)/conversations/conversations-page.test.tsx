@@ -1,4 +1,4 @@
-/** Chat history: owners and agents see conversations and the sources of each answer. */
+/** Conversations (decision 0015): two panes, chips, dates, sources, "Write an answer" (0037). */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +27,8 @@ function conversation(changes: Row = {}): Row {
     created_at: "2026-12-21T09:00:00Z",
     last_message_at: "2026-12-21T09:05:00Z",
     message_count: 4,
+    unanswered_count: 0,
+    first_question: "What is an AI Studio?",
     ...changes,
   };
 }
@@ -42,6 +44,7 @@ function message(changes: Row = {}): Row {
     created_at: "2026-12-21T09:00:00Z",
     input_type: "text",
     audio_id: null,
+    unanswered: false,
     ...changes,
   };
 }
@@ -90,14 +93,15 @@ describe("Conversations page", () => {
       const user = userEvent.setup();
       renderWithProviders(<ConversationsPage />);
 
-      const row = await screen.findByRole("listitem", { name: /Conversation of/ });
-      expect(row).toHaveTextContent("Website chat · 4 messages · Language EN");
-      expect(row).toHaveTextContent("Active");
+      const row = await screen.findByRole("button", { name: /Conversation of/ });
+      expect(row).toHaveTextContent("What is an AI Studio?"); // the first question
+      expect(row).toHaveTextContent("4 messages · website chat");
+      expect(row).toHaveTextContent("Answered");
 
-      await user.click(within(row).getByRole("button", { name: "Open" }));
+      await user.click(row);
 
       const thread = await screen.findByRole("list", { name: "Messages" });
-      const answers = within(thread).getAllByRole("listitem", { name: "Chatbot" });
+      const answers = within(thread).getAllByRole("listitem", { name: "Assistant" });
       expect(answers).toHaveLength(2);
       const link = within(answers[0]).getByRole("link", { name: "AI Studios" });
       expect(link).toHaveAttribute("href", "https://www.pixelvyne.ai/studios");
@@ -108,8 +112,7 @@ describe("Conversations page", () => {
       expect(within(thread).getByText("<PERSON_1> here, thanks")).toBeInTheDocument();
       expect(query(backend.calls(MESSAGES())[0]).get("page_size")).toBe("100");
 
-      await user.click(screen.getByRole("button", { name: "Back to the list" }));
-      expect(await screen.findByRole("listitem", { name: /Conversation of/ })).toBeInTheDocument();
+      expect(row).toHaveAttribute("aria-current", "true");
     },
   );
 
@@ -129,36 +132,46 @@ describe("Conversations page", () => {
     },
   );
 
-  it("filters by status, where from, and dates", async () => {
+  it("filters with the chips (All, Unanswered, Handed off, Resolved) and dates", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [LIST]: () => page([conversation()]),
     });
     const user = userEvent.setup();
     renderWithProviders(<ConversationsPage />);
-    await screen.findByRole("listitem", { name: /Conversation of/ });
+    await screen.findByRole("button", { name: /Conversation of/ });
+    const chips = within(screen.getByRole("group", { name: "Show" }));
+    expect(chips.getAllByRole("button").map((chip) => chip.textContent)).toEqual([
+      "All",
+      "Unanswered",
+      "Handed off",
+      "Resolved",
+    ]);
 
-    await user.selectOptions(screen.getByLabelText("Status"), "With an agent");
-    await user.selectOptions(screen.getByLabelText("From where"), "Company's server (API)");
+    await user.click(chips.getByRole("button", { name: "Unanswered" }));
+    await waitFor(() => expect(backend.calls(LIST)).toHaveLength(2));
+    expect(query(backend.calls(LIST)[1]).get("unanswered")).toBe("true");
+    expect(query(backend.calls(LIST)[1]).has("status")).toBe(false);
 
+    await user.click(chips.getByRole("button", { name: "Handed off" }));
     await waitFor(() => expect(backend.calls(LIST)).toHaveLength(3));
-    const last = query(backend.calls(LIST)[2]);
-    expect(last.get("status")).toBe("handed_off");
-    expect(last.get("channel")).toBe("api");
-    expect(last.get("page")).toBe("1");
+    expect(query(backend.calls(LIST)[2]).get("status")).toBe("handed_off");
+    expect(query(backend.calls(LIST)[2]).has("unanswered")).toBe(false);
+
+    await user.click(chips.getByRole("button", { name: "Resolved" }));
+    await waitFor(() => expect(backend.calls(LIST)).toHaveLength(4));
+    expect(query(backend.calls(LIST)[3]).get("status")).toBe("closed");
 
     await user.click(screen.getByRole("button", { name: "Clear" }));
-    await waitFor(() => expect(backend.calls(LIST).length).toBeGreaterThanOrEqual(4));
+    await waitFor(() => expect(backend.calls(LIST).length).toBeGreaterThanOrEqual(5));
     const cleared = query(backend.calls(LIST).at(-1)!);
     expect(cleared.has("status")).toBe(false);
-    expect(cleared.has("channel")).toBe(false);
+    expect(cleared.has("unanswered")).toBe(false);
+    expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("sends whole days: 'to' is the start of the day after", () => {
-    const sent = toQuery(
-      { status: "", channel: "", fromDate: "2026-12-20", toDate: "2026-12-21" },
-      2,
-    );
+    const sent = toQuery({ view: "all", fromDate: "2026-12-20", toDate: "2026-12-21" }, 2);
     expect(new Date(sent.from!)).toEqual(new Date(2026, 11, 20));
     expect(new Date(sent.to!)).toEqual(new Date(2026, 11, 22));
     expect(sent.page).toBe(2);
@@ -202,11 +215,79 @@ describe("Conversations page", () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<ConversationsPage />);
-    const row = await screen.findByRole("listitem", { name: /Conversation of/ });
-    await user.click(within(row).getByRole("button", { name: "Open" }));
+    await user.click(await screen.findByRole("button", { name: /Conversation of/ }));
 
-    const answer = await screen.findByRole("listitem", { name: "Chatbot" });
+    const answer = await screen.findByRole("listitem", { name: "Assistant" });
     expect(answer).toHaveTextContent("Bad");
     expect(within(answer).queryByRole("link")).toBeNull();
+  });
+
+  it("shows how many answers were unanswered, and lets the owner write one (0037)", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () =>
+        page([
+          conversation({
+            language: "es",
+            unanswered_count: 2,
+            first_question: "Dime el nombre de la universidad",
+          }),
+        ]),
+      [ONE()]: () => json(conversation({ language: "es" })),
+      [MESSAGES()]: () =>
+        page([
+          message({ content: "dame una foto de perfil" }),
+          message({ role: "assistant", content: "No lo sé.", unanswered: true }),
+        ]),
+      "POST /api/core/v1/knowledge-candidates": () => json({ id: "k1" }, 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ConversationsPage />);
+
+    const row = await screen.findByRole("button", { name: /Conversation of/ });
+    expect(row).toHaveTextContent("2 unanswered");
+    expect(row).toHaveTextContent("ES");
+    await user.click(row);
+
+    const answer = await screen.findByRole("listitem", { name: "Assistant" });
+    expect(within(answer).getByText("Unanswered")).toBeInTheDocument();
+    expect(screen.getByText(/Spanish/)).toBeInTheDocument();
+    expect(within(answer).getByRole("link", { name: "Add knowledge" })).toHaveAttribute(
+      "href",
+      "/knowledge",
+    );
+    await user.click(within(answer).getByRole("button", { name: "Write an answer" }));
+
+    const form = within(screen.getByRole("form", { name: "Write an answer" }));
+    // the visitor's question is filled in
+    expect(form.getByLabelText("Question")).toHaveValue("dame una foto de perfil");
+    await user.type(form.getByLabelText("Answer"), "No compartimos fotos.");
+    await user.click(form.getByRole("button", { name: "Send for review" }));
+
+    expect(await screen.findByText(/Sent to Learned answers/)).toBeInTheDocument();
+    expect(await backend.calls("POST /api/core/v1/knowledge-candidates")[0].json()).toEqual({
+      question: "dame una foto de perfil",
+      answer: "No compartimos fotos.",
+    });
+  });
+
+  it("a handoff specialist sees unanswered answers but cannot write answers", async () => {
+    mockFetch({
+      ...sessionAs("agent"),
+      [LIST]: () => page([conversation({ unanswered_count: 1 })]),
+      [ONE()]: () => json(conversation()),
+      [MESSAGES()]: () =>
+        page([
+          message(),
+          message({ role: "assistant", content: "I don't know.", unanswered: true }),
+        ]),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ConversationsPage />);
+
+    await user.click(await screen.findByRole("button", { name: /Conversation of/ }));
+    const answer = await screen.findByRole("listitem", { name: "Assistant" });
+    expect(within(answer).getByText("Unanswered")).toBeInTheDocument();
+    expect(within(answer).queryByRole("button", { name: "Write an answer" })).toBeNull();
   });
 });

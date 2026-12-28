@@ -391,27 +391,4 @@ describe("ChatWindow", () => {
 
     expect(screen.queryByRole("list", { name: "Suggested questions" })).not.toBeInTheDocument();
   });
-
-  it("tells visitors which languages they can write in", async () => {
-    backend({
-      [CONFIG]: () => json({ ...config, languages: ["en", "hi", "es", "fr", "de"] }),
-    });
-    const user = userEvent.setup();
-    render(<ChatWindow publishableKey={KEY} />);
-
-    const badge = await screen.findByRole("button", {
-      name: "Languages: English, हिन्दी, Español, Français, Deutsch",
-    });
-    expect(badge).toHaveTextContent("EN · HI · ES · FR · DE");
-    await user.click(badge);
-    expect(screen.getByRole("note")).toHaveTextContent("I reply in the same one.");
-  });
-
-  it("shows no language badge for a single language", async () => {
-    backend({ [CONFIG]: () => json({ ...config, languages: ["en"] }) });
-    render(<ChatWindow publishableKey={KEY} />);
-    await screen.findByRole("heading", { name: "Asha" });
-
-    expect(screen.queryByRole("button", { name: /^Languages:/ })).not.toBeInTheDocument();
-  });
 });

@@ -1350,14 +1350,24 @@ export interface paths {
         };
         /**
          * List knowledge candidates (agent answers offered as knowledge)
-         * @description Roles: owner, admin, knowledge_editor. Candidates are created automatically by
-         *     `POST /v1/tickets/{id}/resolve`; there is no public create endpoint.
+         * @description Roles: owner, admin, knowledge_editor. Candidates come from
+         *     `POST /v1/tickets/{id}/resolve` (origin `handoff`) or from
+         *     `POST /v1/knowledge-candidates` (origin `written`, decision 0037).
          *     Every /v1/knowledge-candidates endpoint answers 404 while `learned_answers` is in
          *     HIDDEN_FEATURES (decision 0031).
          */
         get: operations["knowledge_candidates_list"];
         put?: never;
-        post?: never;
+        /**
+         * Write an answer to an unanswered question
+         * @description Roles: owner, admin, knowledge_editor (decision 0037). Creates a `pending` candidate
+         *     with origin `written` (no ticket, no conversation) and `answered_by` = the caller.
+         *     Question and answer go through the privacy layers like every candidate; an owner or
+         *     admin approves it as usual. `409 conflict` when an answer to the same question
+         *     (grouped like unanswered questions: case and extra spaces do not matter) is already
+         *     waiting for review: edit that one instead.
+         */
+        post: operations["knowledge_candidates_write"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1491,7 +1501,9 @@ export interface paths {
         };
         /**
          * Questions the bot could not answer, most frequent first
-         * @description Roles: owner, admin, viewer. Questions are privacy-transformed.
+         * @description Roles: owner, admin, viewer, knowledge_editor (knowledge editors write answers to
+         *     them, decision 0037). Questions are privacy-transformed. `learned_answer` is the
+         *     newest learned answer to the same question (null while `learned_answers` is hidden).
          */
         get: operations["analytics_unanswered_questions"];
         put?: never;
@@ -2538,10 +2550,22 @@ export interface components {
         KnowledgeCandidate: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            ticket_id: string;
-            /** Format: uuid */
-            conversation_id: string;
+            /**
+             * @description handoff: a specialist resolved a handed-over chat and offered the answer.
+             *     written: a teammate wrote it for an unanswered question (decision 0037).
+             * @enum {string}
+             */
+            origin: "handoff" | "written";
+            /**
+             * Format: uuid
+             * @description Null for written answers.
+             */
+            ticket_id: string | null;
+            /**
+             * Format: uuid
+             * @description Null for written answers.
+             */
+            conversation_id: string | null;
             /** @description The ticket's query type (decision 0035), for the badge on Learned answers. */
             query_type: components["schemas"]["QueryTypeRef"] | null;
             /** @description The end user's question, after the privacy layers (B17). */
@@ -2571,6 +2595,10 @@ export interface components {
         };
         KnowledgeCandidateList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["KnowledgeCandidate"][];
+        };
+        WriteAnswerRequest: {
+            question: string;
+            answer: string;
         };
         UpdateCandidateRequest: {
             question?: string;
@@ -2693,6 +2721,12 @@ export interface components {
             count: number;
             /** Format: date-time */
             last_asked_at: string;
+            /** @description The newest learned answer to this question, if any (decision 0037). */
+            learned_answer: {
+                /** Format: uuid */
+                id: string;
+                status: components["schemas"]["CandidateStatus"];
+            } | null;
         };
         UnansweredQuestionList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["UnansweredQuestion"][];
@@ -4638,6 +4672,35 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
+        };
+    };
+    knowledge_candidates_write: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer, waiting for review. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeCandidate"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     knowledge_candidates_get: {

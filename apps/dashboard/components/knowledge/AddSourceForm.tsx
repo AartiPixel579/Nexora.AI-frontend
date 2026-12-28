@@ -13,9 +13,16 @@ import { Button, FormMessage, TextField } from "../ui";
 
 type Tab = "url" | "file";
 
-export function AddSourceForm({ onAdded }: { onAdded: (name: string) => void }) {
+export function AddSourceForm({
+  onAdded,
+  initialTab = "url",
+}: {
+  onAdded: (name: string) => void;
+  /** "Add website" or "Upload documents" in the page header (decision 0015) */
+  initialTab?: Tab;
+}) {
   const fileId = useId();
-  const [tab, setTab] = useState<Tab>("url");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);

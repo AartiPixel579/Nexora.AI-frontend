@@ -34,8 +34,8 @@ export const CONVERSATIONS_KEY = ["conversations"] as const;
 
 export const STATUS_LABELS: Record<ConversationStatus, string> = {
   active: "Active",
-  handed_off: "With an agent",
-  closed: "Closed",
+  handed_off: "Handed off",
+  closed: "Resolved",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
@@ -45,20 +45,28 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
 
 export const ROLE_LABELS: Record<ChatMessage["role"], string> = {
   user: "Visitor",
-  assistant: "Chatbot",
+  assistant: "Assistant",
   agent: "Handoff specialist",
   system: "System",
 };
 
+/** The chips above the list, as in the mockup (decision 0015); "unanswered" uses backend 0037. */
+export const VIEWS = {
+  all: "All",
+  unanswered: "Unanswered",
+  handed_off: "Handed off",
+  closed: "Resolved",
+} as const;
+export type ConversationView = keyof typeof VIEWS;
+
 /** The list's filters; dates as the date inputs give them ("2026-12-21"), "" = not set. */
 export type ConversationFilter = {
-  status: ConversationStatus | "";
-  channel: Channel | "";
+  view: ConversationView;
   fromDate: string;
   toDate: string;
 };
 
-export const NO_FILTER: ConversationFilter = { status: "", channel: "", fromDate: "", toDate: "" };
+export const NO_FILTER: ConversationFilter = { view: "all", fromDate: "", toDate: "" };
 
 /**
  * The API's query: "from" is the start of the first day and "to" the start of the day after
@@ -69,12 +77,12 @@ export function toQuery(filter: ConversationFilter, page: number) {
     page: number;
     page_size: number;
     status?: ConversationStatus;
-    channel?: Channel;
+    unanswered?: boolean;
     from?: string;
     to?: string;
   } = { page, page_size: PAGE_SIZE };
-  if (filter.status) query.status = filter.status;
-  if (filter.channel) query.channel = filter.channel;
+  if (filter.view === "unanswered") query.unanswered = true;
+  else if (filter.view !== "all") query.status = filter.view;
   if (filter.fromDate) query.from = startOfDay(filter.fromDate).toISOString();
   if (filter.toDate) {
     const dayAfter = startOfDay(filter.toDate);

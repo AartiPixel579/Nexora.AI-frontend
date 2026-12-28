@@ -3,8 +3,8 @@
 /**
  * Live preview of the chat widget with the company's branding (F02).
  * Updates while the client types or picks colours, before anything is saved. Like the widget
- * (decision 0014): the suggested questions as chips (0036), the languages badge, and an
- * Open / Closed switch to see the button alone.
+ * (decision 0014): the suggested questions as chips (0036) and an Open / Closed switch to
+ * see the button alone.
  */
 import { useState } from "react";
 
@@ -16,7 +16,6 @@ export type PreviewBranding = Pick<
 > & {
   logoUrl: string | null;
   suggested_questions?: string[];
-  languages?: string[];
 };
 
 export function ChatPreview({
@@ -30,7 +29,6 @@ export function ChatPreview({
   const { colors } = branding;
   const [open, setOpen] = useState(true);
   const questions = branding.suggested_questions ?? [];
-  const languages = (branding.languages ?? []).map((code) => code.toUpperCase());
   return (
     <figure
       aria-label="Widget preview"
@@ -82,12 +80,6 @@ export function ChatPreview({
               <p className="truncate font-semibold">{branding.chatbot_name || "Assistant"}</p>
               {branding.tagline ? (
                 <p className="truncate text-xs opacity-90">{branding.tagline}</p>
-              ) : null}
-              {languages.length > 1 ? (
-                <p className="mt-1 inline-flex rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold">
-                  <span aria-hidden="true">🌐&nbsp;</span>
-                  {languages.join(" · ")}
-                </p>
               ) : null}
             </div>
           </div>
