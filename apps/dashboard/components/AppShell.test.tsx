@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mockFetch } from "@/test/fetch-mock";
+import { json, mockFetch } from "@/test/fetch-mock";
 import { navigation } from "@/test/next-navigation";
 import { renderWithProviders, sessionAs } from "@/test/render";
 
@@ -79,12 +79,12 @@ describe("AppShell", () => {
     expect(within(menu).queryByText("Manage")).not.toBeInTheDocument(); // nothing to manage
   });
 
-  it("marks the page you are on, and not its parent", async () => {
-    navigation.pathname = "/knowledge/candidates";
+  it("marks the page you are on (and Knowledge on its Settings tab)", async () => {
+    navigation.pathname = "/learned-answers";
     mockFetch(sessionAs("owner"));
-    renderWithProviders(<AppShell>page</AppShell>);
+    const { unmount } = renderWithProviders(<AppShell>page</AppShell>);
     await menuLinks();
-    const menu = screen.getAllByRole("navigation", { name: "Main" })[0];
+    let menu = screen.getAllByRole("navigation", { name: "Main" })[0];
 
     expect(within(menu).getByRole("link", { name: "Learned answers" })).toHaveAttribute(
       "aria-current",
@@ -94,6 +94,36 @@ describe("AppShell", () => {
       "aria-current",
     );
     expect(within(menu).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    unmount();
+
+    navigation.pathname = "/knowledge/settings";
+    renderWithProviders(<AppShell>page</AppShell>);
+    await menuLinks();
+    menu = screen.getAllByRole("navigation", { name: "Main" })[0];
+    expect(within(menu).getByRole("link", { name: "Knowledge" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("counts the learned answers waiting for an owner or admin (mockup)", async () => {
+    mockFetch({
+      ...sessionAs("owner"),
+      "GET /api/core/v1/knowledge-candidates": () =>
+        json({ page: 1, page_size: 1, total: 2, items: [] }),
+    });
+    renderWithProviders(<AppShell>page</AppShell>);
+
+    const menu = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
+    expect(await within(menu).findByLabelText("2 waiting for review")).toBeInTheDocument();
+  });
+
+  it("shows no count to a knowledge editor (they do not approve)", async () => {
+    const backend = mockFetch(sessionAs("knowledge_editor"));
+    renderWithProviders(<AppShell>page</AppShell>);
+    await menuLinks();
+
+    expect(backend.calls("GET /api/core/v1/knowledge-candidates")).toHaveLength(0);
   });
 
   it("links your name to your profile (every role)", async () => {

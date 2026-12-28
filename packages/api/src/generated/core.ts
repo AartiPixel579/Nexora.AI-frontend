@@ -133,6 +133,49 @@ export interface paths {
         patch: operations["auth_me_update"];
         trace?: never;
     };
+    "/v1/auth/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch "Available" for handed-over chats on or off (decision 0035)
+         * @description Roles: owner, agent (the people who can be specialists of a query type).
+         *     Available and checked in within 2 minutes = new handed-over chats of your query types
+         *     can be routed to you. Switching on does not take old waiting chats automatically.
+         */
+        put: operations["auth_me_availability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The dashboard is open: check in (every 30 seconds)
+         * @description Roles: owner, agent. Updates `last_seen_at`; a specialist counts as online for
+         *     2 minutes after the last check-in (decision 0035). No audit entry.
+         */
+        post: operations["auth_me_heartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -420,7 +463,9 @@ export interface paths {
         };
         /**
          * The current tenant settings and branding
-         * @description Roles: all logged-in users.
+         * @description Roles: all logged-in users. A company that never saved settings gets version 1 with
+         *     the defaults; its `languages` are all five supported ones, default `en` (decision
+         *     0030 update 2026-12-24).
          */
         get: operations["tenant_settings_get"];
         put?: never;
@@ -973,6 +1018,64 @@ export interface paths {
         patch: operations["internal_knowledge_sources_status"];
         trace?: never;
     };
+    "/v1/query-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's query types with their specialists
+         * @description Roles: owner, admin, agent. "General" is always there (`is_general`), first; the others
+         *     by name. Specialists show whether they are available now.
+         */
+        get: operations["query_types_list"];
+        put?: never;
+        /**
+         * Add a query type
+         * @description Roles: owner, admin. At most 20 per company (`409 conflict`). Names are unique in the
+         *     company, ignoring case (`400` on `name`). Specialists must be active owners or agents
+         *     ("Handoff specialists") of the company (`400` on `specialist_ids`). Audited
+         *     (`query_type.created`).
+         */
+        post: operations["query_types_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/query-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a query type
+         * @description Roles: owner, admin. "General" cannot be deleted (`409 conflict`). Unresolved tickets
+         *     of the type move to "General" and are routed again. Audited (`query_type.deleted`).
+         */
+        delete: operations["query_types_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a query type (name, description, example, specialists)
+         * @description Roles: owner, admin. Same rules as create; `specialist_ids` replaces the whole list.
+         *     "General" can be renamed and described too. Audited (`query_type.updated`, before and
+         *     after).
+         */
+        patch: operations["query_types_update"];
+        trace?: never;
+    };
     "/v1/tickets": {
         parameters: {
             query?: never;
@@ -981,8 +1084,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tickets (human handoff)
-         * @description Roles: owner, admin, agent, viewer.
+         * List tickets (human handoff; the Handoff inbox)
+         * @description Roles: owner, admin, agent, viewer. An agent ("Handoff specialist") sees only tickets of
+         *     the query types they are a specialist of, or assigned to them (decision 0035); others
+         *     answer 404 on the detail endpoints. Newest first.
          */
         get: operations["tickets_list"];
         put?: never;
@@ -1140,6 +1245,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tickets/{id}/query-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a ticket to another query type ("Reassign type")
+         * @description Roles: owner, admin, agent (only a specialist of the ticket's current type).
+         *     The ticket is unassigned and routed again to the new type's available specialists
+         *     (decision 0035); event `query_type_changed`; chat-service tells the visitor.
+         *     A resolved ticket gives `409 conflict`.
+         */
+        post: operations["tickets_change_query_type"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/query-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's query types, for sorting a handed-over question
+         * @description Caller: chat-service (decision 0035). Name, description and example of each type;
+         *     "General" first. Specialists are not included.
+         */
+        get: operations["internal_query_types_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/tickets": {
         parameters: {
             query?: never;
@@ -1154,6 +1306,10 @@ export interface paths {
          * @description Caller: chat-service (B23 escalation rules).
          *     If the conversation already has an unresolved ticket, that ticket is returned with
          *     `200` and no new ticket is created (safe to retry; two rules never create two tickets).
+         *     Decision 0035: the ticket gets `query_type_id` ("General" when null or unknown) and is
+         *     assigned at once to the type's available specialist with the fewest unresolved
+         *     tickets; nobody available -> `open`. The answer's `assignee` tells chat-service which
+         *     system message to show.
          */
         post: operations["internal_tickets_create"];
         delete?: never;
@@ -1250,7 +1406,8 @@ export interface paths {
         put?: never;
         /**
          * Approve a candidate (it becomes searchable knowledge)
-         * @description Roles: owner, admin, knowledge_editor. Creates a knowledge source of type
+         * @description Roles: owner, admin (knowledge editors edit but do not approve: 0013 update, BRD
+         *     roles table). Creates a knowledge source of type
          *     `learned_answer`, which goes straight to `approved` and is ingested.
          *     Only `pending` (`409 conflict` otherwise). If the text still contains personal data:
          *     `422 personal_data_detected` (edit it first).
@@ -1276,7 +1433,7 @@ export interface paths {
         put?: never;
         /**
          * Reject a candidate
-         * @description Roles: owner, admin, knowledge_editor. Only `pending` (`409 conflict` otherwise).
+         * @description Roles: owner, admin (0013 update). Only `pending` (`409 conflict` otherwise).
          */
         post: operations["knowledge_candidates_reject"];
         delete?: never;
@@ -1534,7 +1691,11 @@ export interface components {
             page_size: number;
             total: number;
         };
-        /** @enum {string} */
+        /**
+         * @description `agent` is shown as "Handoff specialist" (decision 0035): answers handed-over chats of
+         *     their query types.
+         * @enum {string}
+         */
         Role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer";
         TenantSummary: {
             /** Format: uuid */
@@ -1559,6 +1720,10 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             last_login_at: string | null;
+            /** @description The user's "Available" switch for handed-over chats (decision 0035). */
+            available: boolean;
+            /** @description The dashboard checked in within the last 2 minutes (decision 0035). */
+            online: boolean;
         };
         UserList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["User"][];
@@ -1573,6 +1738,8 @@ export interface components {
             /** @description The dashboard shows "Choose a new password" first (decision 0029). */
             must_change_password: boolean;
             tenant: components["schemas"]["TenantSummary"];
+            /** @description Your "Available" switch for handed-over chats (decision 0035). */
+            available: boolean;
             /** @description Unfinished features switched off for everyone (decision 0031); the dashboard hides their pages, links and choices. Empty = everything shown. */
             hidden_features: components["schemas"]["HiddenFeature"][];
         };
@@ -1794,7 +1961,11 @@ export interface components {
             welcome_message: string;
             tagline: string | null;
             languages: components["schemas"]["Language"][];
-            /** @description Must be one of `languages`. */
+            /**
+             * @description Must be one of `languages`. Only used until the visitor writes something in a clear
+             *     language: from then on the chat follows the visitor's language (decision 0030
+             *     update). The dashboard no longer shows it; it keeps it valid by itself.
+             */
             default_language: components["schemas"]["Language"];
             enabled_features: components["schemas"]["EnabledFeatures"];
             crawl: components["schemas"]["CrawlSettings"];
@@ -1815,7 +1986,11 @@ export interface components {
             tagline?: string | null;
             /** @description One or more of the supported languages (decision 0030), no duplicates. */
             languages?: components["schemas"]["Language"][];
-            /** @description Must be one of `languages`. */
+            /**
+             * @description Must be one of `languages`. Only used until the visitor writes something in a clear
+             *     language: from then on the chat follows the visitor's language (decision 0030
+             *     update). The dashboard no longer shows it; it keeps it valid by itself.
+             */
             default_language?: components["schemas"]["Language"];
             enabled_features?: components["schemas"]["EnabledFeatures"];
             crawl?: components["schemas"]["CrawlSettings"];
@@ -2188,7 +2363,11 @@ export interface components {
             reason: components["schemas"]["TicketReason"];
             priority: components["schemas"]["TicketPriority"];
             assignee: components["schemas"]["UserRef"] | null;
-            /** @description AI summary of the conversation (B24); null until it is ready. */
+            /** @description The query type the AI sorted it into (decision 0035); null for tickets from before. */
+            query_type: components["schemas"]["QueryTypeRef"] | null;
+            /** @description The visitor's question that was handed over (personal data masked); null for tickets from before 0035. */
+            question: string | null;
+            /** @description AI summary of the conversation ("Mira's summary", B24/0035); null until it is ready. */
             summary: string | null;
             /** @description AI suggested reply for the agent to edit (B24); never sent automatically. */
             suggested_reply: string | null;
@@ -2214,11 +2393,12 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             /** @enum {string} */
-            type: "created" | "assigned" | "unassigned" | "suggestion_added" | "reply_sent" | "resolved" | "reopened";
+            type: "created" | "assigned" | "unassigned" | "suggestion_added" | "reply_sent" | "resolved" | "reopened" | "query_type_changed";
             actor: components["schemas"]["EventActor"];
             /**
              * @description Depends on type:
-             *     assigned {assignee_id}; reply_sent {message, used_suggestion};
+             *     assigned {assignee_id, automatic}; reply_sent {message, used_suggestion};
+             *     query_type_changed {from_query_type_id, to_query_type_id};
              *     resolved {note, offer_as_knowledge, case_specific}; reopened {reason};
              *     created, unassigned, suggestion_added {}.
              */
@@ -2258,10 +2438,84 @@ export interface components {
             conversation_id: string;
             reason: components["schemas"]["TicketReason"];
             priority?: components["schemas"]["TicketPriority"];
+            /**
+             * Format: uuid
+             * @description The type the AI chose (decision 0035); null or unknown -> "General".
+             */
+            query_type_id?: string | null;
+            /** @description The visitor's question, personal data already masked by chat-service. */
+            question?: string | null;
         };
         TicketSuggestionRequest: {
             summary: string;
             suggested_reply: string;
+        };
+        QueryTypeRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        Specialist: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            available: boolean;
+            online: boolean;
+        };
+        QueryType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            example: string;
+            /** @description The company's "General" type (cannot be deleted; owners answer while it has no specialists). */
+            is_general: boolean;
+            specialists: components["schemas"]["Specialist"][];
+            /** @description Unresolved tickets of this type. */
+            open_tickets: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        QueryTypeList: {
+            items: components["schemas"]["QueryType"][];
+        };
+        QueryTypeRequest: {
+            name: string;
+            /** @description One line; the AI sorts questions by it. */
+            description: string;
+            /**
+             * @description An example question, e.g. "Can we get a discount for 50 seats?"
+             * @default
+             */
+            example: string;
+            /** @default [] */
+            specialist_ids: string[];
+        };
+        UpdateQueryTypeRequest: {
+            name?: string;
+            description?: string;
+            example?: string;
+            specialist_ids?: string[];
+        };
+        InternalQueryType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            example: string;
+            is_general: boolean;
+        };
+        InternalQueryTypeList: {
+            items: components["schemas"]["InternalQueryType"][];
+        };
+        ChangeTicketQueryTypeRequest: {
+            /** Format: uuid */
+            query_type_id: string;
+        };
+        AvailabilityRequest: {
+            available: boolean;
         };
         /** @enum {string} */
         CandidateStatus: "pending" | "approved" | "rejected";
@@ -2272,6 +2526,8 @@ export interface components {
             ticket_id: string;
             /** Format: uuid */
             conversation_id: string;
+            /** @description The ticket's query type (decision 0035), for the badge on Learned answers. */
+            query_type: components["schemas"]["QueryTypeRef"] | null;
             /** @description The end user's question, after the privacy layers (B17). */
             question: string;
             /** @description The agent's reply. */
@@ -2288,6 +2544,11 @@ export interface components {
             knowledge_source_id: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * @description The teammate who resolved the ticket and offered the answer ("answered by" on
+             *     Learned answers, 0013 update). Null for candidates made before this field.
+             */
+            answered_by: components["schemas"]["UserRef"] | null;
             reviewed_by: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
             reviewed_at: string | null;
@@ -2388,7 +2649,7 @@ export interface components {
             /** @description Stable id of what it is about (e.g. a request), for lists. */
             id: string;
             /** @enum {string} */
-            kind: "source_waiting" | "request_waiting" | "candidate_waiting" | "version_approved" | "version_rejected" | "version_ready" | "version_failed" | "request_approved" | "request_rejected" | "source_removal_soon";
+            kind: "source_waiting" | "request_waiting" | "candidate_waiting" | "version_approved" | "version_rejected" | "version_ready" | "version_failed" | "request_approved" | "request_rejected" | "source_removal_soon" | "ticket_assigned" | "ticket_waiting";
             /** @description Ready to show, e.g. 'Your "Price list" (version 2) was approved by Asha (Owner).' */
             text: string;
             /** @description The dashboard page to open, e.g. /knowledge?status=pending. */
@@ -2727,6 +2988,53 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    auth_me_availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description You, with the new switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    auth_me_heartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checked in. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
         };
@@ -3844,10 +4152,119 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    query_types_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All query types (at most 20, no paging). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryTypeList"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    query_types_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryType"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    query_types_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    query_types_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQueryTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryType"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     tickets_list: {
         parameters: {
             query?: {
                 status?: components["schemas"]["TicketStatus"];
+                query_type_id?: string;
+                /** @description true = only tickets of my query types or assigned to me. */
+                mine?: boolean;
                 assignee_id?: string;
                 priority?: components["schemas"]["TicketPriority"];
                 /** @description Page number, starting at 1. */
@@ -4058,6 +4475,59 @@ export interface operations {
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    tickets_change_query_type: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTicketQueryTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Ticket moved (and maybe already assigned again). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    internal_query_types_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All query types of the token's tenant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalQueryTypeList"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
         };
     };
     internal_tickets_create: {

@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Learned answers with their review status (F07): edit, approve or reject pending ones.
- * Approve is only offered once the answer has a question and no personal data; the
- * backend checks the same again (409 / 422) and its message is shown.
+ * Learned answers as cards (F07, decision 0012): query type, who answered and when, the
+ * question and the answer. Pending ones can be edited (knowledge editors too) and approved or
+ * rejected (owners and admins only, backend 0013 update). Approve is only offered once the
+ * answer has a question and no personal data; the backend checks the same again (409 / 422)
+ * and its message is shown.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -27,7 +29,20 @@ function titleOf(candidate: KnowledgeCandidate): string {
   return candidate.question.trim() || "Answer without a question";
 }
 
-export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[] }) {
+type Props = {
+  candidates: KnowledgeCandidate[];
+  /** Owners and admins approve and reject; knowledge editors only edit */
+  canApprove: boolean;
+  emptyText: string;
+};
+
+/** "answered by Ritesh · 23 Dec 2026" (or only the date for answers from before the name). */
+function answeredText(candidate: KnowledgeCandidate): string {
+  const when = formatDate(candidate.created_at);
+  return candidate.answered_by ? `Answered by ${candidate.answered_by.name} · ${when}` : when;
+}
+
+export function CandidateList({ candidates, canApprove, emptyText }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -49,7 +64,7 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
         await approve.mutateAsync({ id: candidate.id, note });
         setMessage({
           kind: "success",
-          text: `"${titleOf(candidate)}" was added to Knowledge. The chatbot can use it once it has been processed.`,
+          text: `"${titleOf(candidate)}" was added to Knowledge. Your assistant can use it once it has been processed.`,
           toKnowledge: true,
         });
       } else {
@@ -76,9 +91,11 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
       ) : null}
 
       {candidates.length === 0 ? (
-        <p className="text-sm text-slate-600">No answers here.</p>
+        <p className="rounded-2xl border border-dashed border-nx-field px-6 py-10 text-center text-sm text-nx-muted dark:border-[#2a4b55] dark:text-[#9fc0c8]">
+          {emptyText}
+        </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="flex flex-col gap-4">
           {candidates.map((candidate) => {
             const pending = candidate.status === "pending";
             const blocker = pending ? approvalBlocker(candidate) : null;
@@ -86,66 +103,52 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
               <li
                 key={candidate.id}
                 aria-label={titleOf(candidate)}
-                className="flex flex-col gap-2 p-4"
+                className="nexora-glass flex flex-col gap-3 rounded-2xl px-6 py-5"
               >
-                <div className="flex flex-wrap items-center gap-3">
-                  <CandidateStatusBadge status={candidate.status} />
-                  <span className="text-xs text-slate-500">
-                    Offered {formatDate(candidate.created_at)}
-                  </span>
-                  {pending ? (
-                    <span className="ml-auto flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        onClick={() => setEditing(editing === candidate.id ? null : candidate.id)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        onClick={() => setReview({ action: "approve", candidate })}
-                        disabled={blocker !== null}
-                        title={blocker ?? undefined}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        variant="danger"
-                        onClick={() => setReview({ action: "reject", candidate })}
-                      >
-                        Reject
-                      </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {candidate.query_type ? (
+                    <span className="rounded-full bg-nx-tint px-2.5 py-0.5 text-xs font-semibold text-nx-teal dark:bg-[#16424d] dark:text-nx-cyan">
+                      {candidate.query_type.name}
                     </span>
                   ) : null}
+                  {pending ? null : <CandidateStatusBadge status={candidate.status} />}
+                  <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    {answeredText(candidate)}
+                  </span>
                 </div>
 
-                <div>
-                  <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    Question
+                {candidate.question.trim() ? (
+                  <h2 className="font-display text-lg font-semibold text-nx-ink dark:text-white">
+                    &ldquo;{candidate.question}&rdquo;
+                  </h2>
+                ) : (
+                  <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                    No question yet. Use Edit to write what the visitor asked.
                   </p>
-                  {candidate.question.trim() ? (
-                    <p className="font-medium">{candidate.question}</p>
-                  ) : (
-                    <p className="text-sm text-amber-800">
-                      No question yet. Use Edit to write what the end user asked.
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                    Answer
+                )}
+                <div className="rounded-xl bg-nx-page px-4 py-3 dark:bg-[#0d222a]">
+                  <p className="sr-only">Answer</p>
+                  <p className="text-sm whitespace-pre-wrap text-nx-ink dark:text-[#e6f0f3]">
+                    {candidate.answer}
                   </p>
-                  <p className="text-sm whitespace-pre-wrap text-slate-800">{candidate.answer}</p>
                 </div>
 
                 {pending && candidate.contains_personal_data ? (
                   <PersonalDataWarning types={candidate.personal_data_types} />
                 ) : null}
-                {blocker ? (
-                  <p className="text-xs text-slate-600">Before approving: {blocker}</p>
+                {blocker && canApprove ? (
+                  <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    Before approving: {blocker}
+                  </p>
+                ) : null}
+                {pending && !canApprove ? (
+                  <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    An owner or admin approves it into Knowledge.
+                  </p>
                 ) : null}
 
                 {candidate.reviewed_by ? (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
                     {candidate.status === "approved" ? "Approved" : "Rejected"} by{" "}
                     {candidate.reviewed_by.name} on {formatDate(candidate.reviewed_at)}
                     {candidate.review_note ? ` · Note: ${candidate.review_note}` : ""}
@@ -154,10 +157,38 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
                 {candidate.status === "approved" && candidate.knowledge_source_id ? (
                   <Link
                     href="/knowledge"
-                    className="text-sm font-medium text-indigo-700 hover:underline"
+                    className="text-sm font-medium text-nx-teal hover:underline dark:text-nx-cyan"
                   >
                     See it in Knowledge
                   </Link>
+                ) : null}
+
+                {pending ? (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {canApprove ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setReview({ action: "reject", candidate })}
+                      >
+                        Reject
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      onClick={() => setEditing(editing === candidate.id ? null : candidate.id)}
+                    >
+                      Edit
+                    </Button>
+                    {canApprove ? (
+                      <Button
+                        onClick={() => setReview({ action: "approve", candidate })}
+                        disabled={blocker !== null}
+                        title={blocker ?? undefined}
+                      >
+                        Approve and add to knowledge
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {editing === candidate.id ? (
@@ -186,7 +217,7 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
         <ConfirmDialog
           title={
             review.action === "approve"
-              ? "Add this answer to your chatbot's knowledge?"
+              ? "Add this answer to your assistant's knowledge?"
               : "Reject this answer?"
           }
           confirmLabel={review.action === "approve" ? "Approve" : "Reject"}
@@ -205,13 +236,13 @@ export function CandidateList({ candidates }: { candidates: KnowledgeCandidate[]
         >
           {review.action === "approve" ? (
             <p>
-              &quot;{titleOf(review.candidate)}&quot; becomes a learned answer. The chatbot can give
-              it to <strong>every</strong> end user once it has been processed.
+              &quot;{titleOf(review.candidate)}&quot; becomes a learned answer. Your assistant can
+              give it to <strong>every</strong> visitor once it has been processed.
             </p>
           ) : (
             <p>
-              &quot;{titleOf(review.candidate)}&quot; is not added to the chatbot&apos;s knowledge.
-              This cannot be undone.
+              &quot;{titleOf(review.candidate)}&quot; is not added to your assistant&apos;s
+              knowledge. This cannot be undone.
             </p>
           )}
         </ConfirmDialog>

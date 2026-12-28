@@ -20,6 +20,8 @@ describe("roleCan (same rules as the backend)", () => {
     expect(roleCan(role, "editSources")).toBe(edit);
     expect(roleCan(role, "reviewSources")).toBe(review);
     expect(roleCan(role, "reviewCandidates")).toBe(candidates);
+    // knowledge editors edit learned answers, owners and admins decide (backend 0013 update)
+    expect(roleCan(role, "approveCandidates")).toBe(review);
     expect(roleCan(role, "viewAnalytics")).toBe(analytics);
     // Knowledge > Settings: owner, admin and knowledge editors look; only the owner changes
     expect(roleCan(role, "viewKnowledgeSettings")).toBe(view);
@@ -31,6 +33,7 @@ describe("roleCan (same rules as the backend)", () => {
 
   it("a hidden feature is allowed to nobody, not even the owner (decision 0031)", () => {
     expect(roleCan("owner", "reviewCandidates", ["learned_answers"])).toBe(false);
+    expect(roleCan("owner", "approveCandidates", ["learned_answers"])).toBe(false);
     expect(roleCan("owner", "viewSources", ["forms", "learned_answers"])).toBe(true);
   });
 
