@@ -121,6 +121,9 @@ npm run api:types
   in-progress chats by query type, the visitor's question, Mira's summary and the live
   conversation; take a chat, reply, resolve (offer the answer to Learned answers), reopen,
   move to another type.
+- **Widget:** once a chat is handed over (or the visitor presses "Talk to the team"), it
+  shows who joined, the specialist's replies and "… has left the chat", checking every
+  3 seconds.
 - Hidden while `human_handoff` is in core's `HIDDEN_FEATURES`.
 - Details: [`docs/decisions/0013-query-types-available-handoff-inbox.md`](docs/decisions/0013-query-types-available-handoff-inbox.md).
 
