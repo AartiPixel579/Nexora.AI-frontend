@@ -48,9 +48,32 @@ const RULES = {
   answerHandoffs: ["owner", "agent"],
   /** The Handoff inbox (/v1/tickets): admins see the tickets but not the chats */
   viewHandoffInbox: ["owner", "admin", "agent"],
+  /** Roles and permissions: add roles, tick what each role may do (decision 0033) */
+  manageRoles: ["owner"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof RULES;
+
+/** The backend permission (decision 0033, GET /v1/permissions) each one follows. Missing:
+ * owners only, whatever the owner ticks. */
+const BACKEND: Partial<Record<Permission, string>> = {
+  viewBranding: "branding.view",
+  editSettings: "branding.edit",
+  viewKnowledgeSettings: "knowledge.view",
+  manageApiKeys: "api_keys.manage",
+  viewSources: "knowledge.view",
+  editSources: "knowledge.edit",
+  reviewSources: "knowledge.approve",
+  reviewCandidates: "learned_answers.review",
+  approveCandidates: "learned_answers.approve",
+  writeAnswers: "learned_answers.review",
+  viewAnalytics: "analytics.view",
+  viewConversations: "conversations.view",
+  manageTeam: "team.manage",
+  manageQueryTypes: "query_types.manage",
+  answerHandoffs: "handoff.specialist",
+  viewHandoffInbox: "handoff.view",
+};
 
 /** Permissions a hidden feature takes away from every role (backend decision 0031). */
 const HIDDEN_PERMISSIONS: Partial<Record<HiddenFeature, readonly Permission[]>> = {
@@ -62,13 +85,18 @@ export function roleCan(
   role: Role | undefined,
   permission: Permission,
   hidden: readonly HiddenFeature[] = [],
+  granted?: readonly string[],
 ): boolean {
   if (hidden.some((feature) => HIDDEN_PERMISSIONS[feature]?.includes(permission))) return false;
-  return role !== undefined && (RULES[permission] as readonly Role[]).includes(role);
+  if (role === undefined) return false;
+  if (role === "owner") return (RULES[permission] as readonly Role[]).includes(role);
+  const backend = BACKEND[permission];
+  if (granted && backend) return granted.includes(backend);
+  return (RULES[permission] as readonly Role[]).includes(role);
 }
 
 /** can("manageApiKeys") for the logged-in user (hidden features count as not allowed). */
 export function usePermissions(): (permission: Permission) => boolean {
   const { user } = useAuth();
-  return (permission) => roleCan(user?.role, permission, user?.hidden_features);
+  return (permission) => roleCan(user?.role, permission, user?.hidden_features, user?.permissions);
 }

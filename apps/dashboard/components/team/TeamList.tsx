@@ -12,13 +12,15 @@ import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { passwordMeetsRules } from "@/lib/password";
+import { useCompanyRoles } from "@/lib/company-roles";
 import {
-  ROLES,
   canManage,
   canReactivate,
+  choiceOf,
+  roleChoices,
   roleLabel,
-  rolesYouCanGive,
   teamError,
+  userRoleLabel,
   useChangeRole,
   useDeactivate,
   useReactivate,
@@ -43,7 +45,7 @@ export function TeamList({ users }: { users: User[] }) {
   const [done, setDone] = useFlash<string>();
   const [leaving, setLeaving] = useState<User | null>(null);
   const [changing, setChanging] = useState<User | null>(null);
-  const [newRole, setNewRole] = useState<Role | "">("");
+  const [newRole, setNewRole] = useState("");
   const [resetting, setResetting] = useState<User | null>(null);
   const [tempPassword, setTempPassword] = useState("");
   const [tempError, setTempError] = useState<string | null>(null);
@@ -51,7 +53,11 @@ export function TeamList({ users }: { users: User[] }) {
   const deactivate = useDeactivate();
   const resetPassword = useResetPassword();
   const reactivate = useReactivate();
-  const allowed = rolesYouCanGive(me?.role, me?.hidden_features);
+  const companyRoles = useCompanyRoles();
+  const choices = roleChoices(me?.role, me?.hidden_features, companyRoles.data?.items);
+  /** The label of a choice, for the messages */
+  const choiceLabel = (value: string) =>
+    choices.find((item) => item.value === value)?.label ?? roleLabel(value as Role);
   const can = usePermissions();
   const queryTypes = useQueryTypes(can("manageQueryTypes"));
   /** "Technical, Pricing" for each specialist (decision 0035) */
@@ -68,8 +74,8 @@ export function TeamList({ users }: { users: User[] }) {
     setError(null);
     setDone(null);
     try {
-      await changeRole.mutateAsync({ id: teammate.id, role: newRole });
-      setDone(`${teammate.name} is now ${roleLabel(newRole)}.`);
+      await changeRole.mutateAsync({ id: teammate.id, choice: newRole });
+      setDone(`${teammate.name} is now ${choiceLabel(newRole)}.`);
     } catch (caught) {
       setError(teamError(caught));
     }
@@ -117,7 +123,7 @@ export function TeamList({ users }: { users: User[] }) {
     setDone(null);
     try {
       await reactivate.mutateAsync(teammate.id);
-      setDone(`${teammate.name} can log in again as ${roleLabel(teammate.role)}.`);
+      setDone(`${teammate.name} can log in again as ${userRoleLabel(teammate)}.`);
     } catch (caught) {
       setError(teamError(caught));
     }
@@ -177,7 +183,7 @@ export function TeamList({ users }: { users: User[] }) {
                       {teammate.last_login_at ? formatDate(teammate.last_login_at) : "never"}
                     </span>
                   </td>
-                  <td className={`${CELL} whitespace-nowrap`}>{roleLabel(teammate.role)}</td>
+                  <td className={`${CELL} whitespace-nowrap`}>{userRoleLabel(teammate)}</td>
                   <td className={CELL}>{typesOf(teammate)}</td>
                   <td className={CELL}>
                     {!teammate.is_active ? (
@@ -196,7 +202,7 @@ export function TeamList({ users }: { users: User[] }) {
                         {manageable ? (
                           <MenuItem
                             onClick={() => {
-                              setNewRole(teammate.role);
+                              setNewRole(choiceOf(teammate));
                               setChanging(teammate);
                             }}
                           >
@@ -234,26 +240,24 @@ export function TeamList({ users }: { users: User[] }) {
           title={`Change the role of ${changing.name}?`}
           confirmLabel="Save role"
           busy={changeRole.isPending}
-          confirmDisabled={!newRole || newRole === changing.role}
+          confirmDisabled={!newRole || newRole === choiceOf(changing)}
           extra={
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               Role of {changing.name}
               <select
                 value={newRole}
-                onChange={(event) => setNewRole(event.target.value as Role)}
+                onChange={(event) => setNewRole(event.target.value)}
                 className="min-h-11 rounded-[10px] border border-nx-field bg-white px-3 py-2 font-normal dark:border-[#2a4b55] dark:bg-nx-navy"
               >
-                {/* Their own role stays listed even when it is hidden (decision 0031) */}
-                {ROLES.filter(
-                  (item) => allowed.includes(item.role) || item.role === changing.role,
-                ).map((item) => (
-                  <option key={item.role} value={item.role}>
+                {choices.map((item) => (
+                  <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
                 ))}
-                {/* An old Viewer keeps the role until changed; never offered (0011) */}
-                {ROLES.some((item) => item.role === changing.role) ? null : (
-                  <option value={changing.role}>{roleLabel(changing.role)}</option>
+                {/* Their own role stays listed even when it is hidden (decision 0031) or no
+                    longer offered, like an old Viewer (0011) */}
+                {choices.some((item) => item.value === choiceOf(changing)) ? null : (
+                  <option value={choiceOf(changing)}>{userRoleLabel(changing)}</option>
                 )}
               </select>
             </label>
@@ -261,7 +265,7 @@ export function TeamList({ users }: { users: User[] }) {
           onConfirm={() => void onRoleChange()}
           onCancel={() => setChanging(null)}
         >
-          {ROLES.find((item) => item.role === newRole)?.can ?? ""}
+          {choices.find((item) => item.value === newRole)?.can ?? ""}
         </ConfirmDialog>
       ) : null}
 

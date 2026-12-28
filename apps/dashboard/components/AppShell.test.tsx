@@ -38,6 +38,8 @@ describe("AppShell", () => {
         "Learned answers",
         "Analytics",
         "Team",
+        // decision 0033: the owner decides what each role can do
+        "Roles and permissions",
       ],
     ],
     // no Branding for knowledge editors (2026-12-24)
@@ -65,6 +67,7 @@ describe("AppShell", () => {
       "Conversations",
       "Analytics",
       "Team",
+      "Roles and permissions",
     ]);
   });
 
@@ -188,5 +191,23 @@ describe("AppShell", () => {
 
     await user.click(within(themes).getByRole("radio", { name: /Device/ }));
     expect(window.localStorage.getItem("nexora-theme")).toBeNull();
+  });
+
+  it("follows the permissions the owner gave the role (decision 0033)", async () => {
+    mockFetch(
+      sessionAs("custom", [], {
+        custom_role: { id: "r1", name: "Support lead" },
+        permissions: ["conversations.view", "knowledge.view"],
+      }),
+    );
+    renderWithProviders(<AppShell>page</AppShell>);
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    await within(nav).findByRole("link", { name: "Conversations" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Knowledge", "Conversations"]);
   });
 });

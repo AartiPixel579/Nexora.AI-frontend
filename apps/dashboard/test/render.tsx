@@ -48,8 +48,10 @@ export const SETTINGS: TenantSettings = {
 
 /** Fake-backend answers for "already logged in as <role>" (refresh cookie works, /me). */
 export function sessionAs(
-  role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer",
+  role: "owner" | "admin" | "knowledge_editor" | "agent" | "viewer" | "custom",
   hiddenFeatures: HiddenFeature[] = [],
+  /** e.g. { permissions: [...], custom_role: {...} } (decision 0033) */
+  extra: Record<string, unknown> = {},
 ) {
   return {
     "POST /api/auth/refresh": () =>
@@ -57,7 +59,7 @@ export function sessionAs(
         headers: { "content-type": "application/json" },
       }),
     "GET /api/core/v1/auth/me": () =>
-      new Response(JSON.stringify({ ...OWNER, role, hidden_features: hiddenFeatures }), {
+      new Response(JSON.stringify({ ...OWNER, role, hidden_features: hiddenFeatures, ...extra }), {
         headers: { "content-type": "application/json" },
       }),
   };

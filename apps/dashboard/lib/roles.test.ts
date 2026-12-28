@@ -40,4 +40,24 @@ describe("roleCan (same rules as the backend)", () => {
   it("allows nothing without a user", () => {
     expect(roleCan(undefined, "viewSources")).toBe(false);
   });
+
+  it("follows the permissions the owner gave the role (decision 0033)", () => {
+    // an admin the owner let read conversations, and took API keys from
+    const admin = ["conversations.view", "knowledge.view"];
+    expect(roleCan("admin", "viewConversations", [], admin)).toBe(true);
+    expect(roleCan("admin", "manageApiKeys", [], admin)).toBe(false);
+    // a role the owner created
+    expect(roleCan("custom", "viewSources", [], ["knowledge.view"])).toBe(true);
+    expect(roleCan("custom", "editSources", [], ["knowledge.view"])).toBe(false);
+    // owners only, whatever is ticked
+    expect(roleCan("admin", "manageRoles", [], ["team.manage"])).toBe(false);
+    expect(roleCan("admin", "editWebsiteReading", [], ["branding.edit"])).toBe(false);
+    expect(roleCan("owner", "manageRoles", [], [])).toBe(true);
+    // a hidden feature still wins
+    expect(
+      roleCan("custom", "reviewCandidates", ["learned_answers"], ["learned_answers.review"]),
+    ).toBe(false);
+    // a session from before permissions: the defaults
+    expect(roleCan("custom", "viewSources")).toBe(false);
+  });
 });

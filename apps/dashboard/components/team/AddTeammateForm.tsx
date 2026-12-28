@@ -6,11 +6,11 @@
  */
 import { useState, type FormEvent } from "react";
 
-import type { Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCompanyRoles } from "@/lib/company-roles";
 import { ApiError, type FieldErrors } from "@/lib/errors";
 import { passwordMeetsRules } from "@/lib/password";
-import { ROLES, rolesYouCanGive, teamError, useAddTeammate } from "@/lib/team";
+import { roleChoices, teamError, useAddTeammate } from "@/lib/team";
 
 import { PasswordChecklist } from "../PasswordChecklist";
 import { Button, FormMessage, TextField } from "../ui";
@@ -24,12 +24,13 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
   const { user } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("knowledge_editor");
+  const [role, setRole] = useState("knowledge_editor");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const add = useAddTeammate();
-  const allowed = rolesYouCanGive(user?.role, user?.hidden_features);
+  const companyRoles = useCompanyRoles();
+  const choices = roleChoices(user?.role, user?.hidden_features, companyRoles.data?.items);
 
   const ready = name.trim() && email.trim() && passwordMeetsRules(password);
 
@@ -41,7 +42,7 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
       const added = await add.mutateAsync({
         name: name.trim(),
         email: email.trim(),
-        role,
+        choice: role,
         password,
       });
       onAdded(added.name);
@@ -75,14 +76,14 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
       />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium text-slate-700">Role</legend>
-        {ROLES.filter((item) => allowed.includes(item.role)).map((item) => (
-          <label key={item.role} className="flex items-start gap-2 text-sm">
+        {choices.map((item) => (
+          <label key={item.value} className="flex items-start gap-2 text-sm">
             <input
               type="radio"
               name="teammate-role"
-              value={item.role}
-              checked={role === item.role}
-              onChange={() => setRole(item.role)}
+              value={item.value}
+              checked={role === item.value}
+              onChange={() => setRole(item.value)}
               className="mt-1"
             />
             <span>
@@ -91,7 +92,9 @@ export function AddTeammateForm({ onAdded, onCancel }: Props) {
             </span>
           </label>
         ))}
-        {fieldErrors.role ? <p className="text-sm text-red-700">{fieldErrors.role}</p> : null}
+        {fieldErrors.role || fieldErrors.role_id ? (
+          <p className="text-sm text-red-700">{fieldErrors.role ?? fieldErrors.role_id}</p>
+        ) : null}
       </fieldset>
       <TextField
         label="First password"

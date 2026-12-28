@@ -33,6 +33,7 @@ const ICONS = {
   code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
   team: "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5.5M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5",
+  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
   palette:
     "M12 21a9 9 0 1 1 9-9c0 1.7-1.3 3-3 3h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 21zM8.5 10.5h.01M12 7.5h.01M15.5 10.5h.01",
 } as const;
@@ -84,6 +85,12 @@ export const GROUPS: NavGroup[] = [
     links: [
       { href: "/analytics", label: "Analytics", icon: ICONS.chart, needs: "viewAnalytics" },
       { href: "/settings/team", label: "Team", icon: ICONS.team, needs: "manageTeam" },
+      {
+        href: "/settings/roles",
+        label: "Roles and permissions",
+        icon: ICONS.shield,
+        needs: "manageRoles",
+      },
     ],
   },
 ];

@@ -43,6 +43,9 @@ export type CoreTicket = CoreSchemas["Ticket"];
 export type TicketStatus = CoreSchemas["TicketStatus"];
 export type TicketReason = CoreSchemas["TicketReason"];
 export type UsageMetric = CoreSchemas["UsageMetric"];
+/** Roles and permissions decided by the owner (decision 0033) */
+export type CompanyRole = CoreSchemas["CompanyRole"];
+export type PermissionInfo = CoreSchemas["Permission"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */
 export const PAGE_SIZE = 20;

@@ -6,7 +6,8 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { PAGE_SIZE, api, type HiddenFeature, type Role } from "./api";
+import { PAGE_SIZE, api, type HiddenFeature, type Role, type User } from "./api";
+import type { CompanyRole } from "./company-roles";
 import { ApiError, errorMessage, unwrap } from "./errors";
 
 export const TEAM_KEY = ["team"] as const;
@@ -34,10 +35,61 @@ export const ROLES: { role: Role; label: string; can: string }[] = [
 ];
 
 /** Roles that may still be on old accounts but are never offered (decision 0011). */
-const RETIRED_LABELS: Partial<Record<Role, string>> = { viewer: "Viewer (no longer used)" };
+const RETIRED_LABELS: Partial<Record<Role, string>> = {
+  viewer: "Viewer (no longer used)",
+  custom: "Custom role",
+};
 
 export function roleLabel(role: Role): string {
   return ROLES.find((item) => item.role === role)?.label ?? RETIRED_LABELS[role] ?? role;
+}
+
+/** The name to show for a teammate's role: a role the owner made shows its own name (0033). */
+export function userRoleLabel(user: Pick<User, "role" | "custom_role">): string {
+  return user.role === "custom" && user.custom_role ? user.custom_role.name : roleLabel(user.role);
+}
+
+/**
+ * A role as the pickers hold it (decision 0033): a fixed role ("admin") or a role the owner
+ * made ("custom:<id>").
+ */
+export type RoleChoice = { value: string; label: string; can: string };
+
+export function choiceOf(user: Pick<User, "role" | "custom_role">): string {
+  return user.role === "custom" && user.custom_role ? `custom:${user.custom_role.id}` : user.role;
+}
+
+/** What the backend takes for a choice: { role } or { role_id }. */
+export function roleBody(choice: string): { role: Role } | { role_id: string } {
+  return choice.startsWith("custom:")
+    ? { role_id: choice.slice("custom:".length) }
+    : { role: choice as Role };
+}
+
+/** The roles this user may give: the fixed ones, then the roles the owner made. A fixed role
+ * the owner changed says so instead of its default description. */
+export function roleChoices(
+  myRole: Role | undefined,
+  hidden: readonly HiddenFeature[] = [],
+  companyRoles: readonly CompanyRole[] = [],
+): RoleChoice[] {
+  const allowed = rolesYouCanGive(myRole, hidden);
+  const fixed = ROLES.filter((item) => allowed.includes(item.role)).map((item) => {
+    const changed = companyRoles.find((role) => role.key === item.role && !role.is_default);
+    return {
+      value: item.role,
+      label: item.label,
+      can: changed ? `${item.label} as your owner set it up in Roles and permissions.` : item.can,
+    };
+  });
+  const own = companyRoles
+    .filter((role) => role.kind === "custom" && role.id)
+    .map((role) => ({
+      value: `custom:${role.id}`,
+      label: role.name,
+      can: `A role your owner made: ${role.permissions.length} permission${role.permissions.length === 1 ? "" : "s"}.`,
+    }));
+  return [...fixed, ...own];
 }
 
 /** Roles switched off on core (decision 0031): nobody can be given them. */
@@ -108,8 +160,15 @@ function useRefreshTeam() {
 export function useAddTeammate() {
   const refresh = useRefreshTeam();
   return useMutation({
-    mutationFn: async (input: { name: string; email: string; role: Role; password: string }) =>
-      unwrap(await api.POST("/v1/users", { body: input })),
+    mutationFn: async ({
+      choice,
+      ...input
+    }: {
+      name: string;
+      email: string;
+      choice: string;
+      password: string;
+    }) => unwrap(await api.POST("/v1/users", { body: { ...input, ...roleBody(choice) } })),
     onSettled: refresh,
   });
 }
@@ -117,8 +176,10 @@ export function useAddTeammate() {
 export function useChangeRole() {
   const refresh = useRefreshTeam();
   return useMutation({
-    mutationFn: async ({ id, role }: { id: string; role: Role }) =>
-      unwrap(await api.PATCH("/v1/users/{id}", { params: { path: { id } }, body: { role } })),
+    mutationFn: async ({ id, choice }: { id: string; choice: string }) =>
+      unwrap(
+        await api.PATCH("/v1/users/{id}", { params: { path: { id } }, body: roleBody(choice) }),
+      ),
     onSettled: refresh,
   });
 }

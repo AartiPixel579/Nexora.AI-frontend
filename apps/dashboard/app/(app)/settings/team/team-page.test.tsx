@@ -365,4 +365,83 @@ describe("Team page: passwords and reactivate (decision 0029)", () => {
     const riya = await screen.findByRole("row", { name: "Riya" });
     expect(within(riya).getByText("Temporary password")).toBeInTheDocument();
   });
+
+  describe("roles the owner made (decision 0033)", () => {
+    const ROLE_ID = "55555555-5555-5555-5555-555555555555";
+    const ROLES = "GET /api/core/v1/roles";
+    const companyRoles = () =>
+      json({
+        items: [
+          {
+            key: "owner",
+            id: null,
+            name: "Owner",
+            kind: "owner",
+            permissions: [],
+            is_default: true,
+            people: 1,
+          },
+          {
+            key: "admin",
+            id: null,
+            name: "Admin",
+            kind: "builtin",
+            permissions: [],
+            is_default: false,
+            people: 0,
+          },
+          {
+            key: ROLE_ID,
+            id: ROLE_ID,
+            name: "Support lead",
+            kind: "custom",
+            permissions: ["conversations.view"],
+            is_default: false,
+            people: 0,
+          },
+        ],
+      });
+
+    it("shows a teammate's own role name and gives a made role with role_id", async () => {
+      const LEAD = { ...RIYA, role: "custom", custom_role: { id: ROLE_ID, name: "Support lead" } };
+      const backend = mockFetch({
+        ...sessionAs("owner"),
+        [ROLES]: companyRoles,
+        [LIST]: [() => page([ME, { ...RIYA, custom_role: null }]), () => page([ME, LEAD])],
+        [`PATCH /api/core/v1/users/${RIYA.id}`]: () => json(LEAD),
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<TeamPage />);
+
+      const dialog = await openChangeRole("Riya");
+      const picker = dialog.getByRole("combobox", { name: "Role of Riya" });
+      await dialog.findByRole("option", { name: "Support lead" });
+      await user.selectOptions(picker, `custom:${ROLE_ID}`);
+      expect(dialog.getByText("A role your owner made: 1 permission.")).toBeInTheDocument();
+      await user.click(dialog.getByRole("button", { name: "Save role" }));
+
+      expect(await screen.findByText("Riya is now Support lead.")).toBeInTheDocument();
+      expect(await backend.calls(`PATCH /api/core/v1/users/${RIYA.id}`)[0].json()).toEqual({
+        role_id: ROLE_ID,
+      });
+      const row = await screen.findByRole("row", { name: "Riya" });
+      expect(within(row).getByText("Support lead")).toBeInTheDocument();
+    });
+
+    it("says when the owner changed a ready-made role, and links to Roles and permissions", async () => {
+      mockFetch({ ...sessionAs("owner"), [ROLES]: companyRoles, [LIST]: () => page([ME, RIYA]) });
+      const user = userEvent.setup();
+      renderWithProviders(<TeamPage />);
+
+      expect(await screen.findByRole("link", { name: "Roles and permissions" })).toHaveAttribute(
+        "href",
+        "/settings/roles",
+      );
+      await user.click(screen.getByRole("button", { name: "Add teammate" }));
+      expect(
+        await screen.findByText("Admin as your owner set it up in Roles and permissions."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: /Support lead/ })).toBeInTheDocument();
+    });
+  });
 });
