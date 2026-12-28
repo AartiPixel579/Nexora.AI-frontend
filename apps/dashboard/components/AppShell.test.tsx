@@ -31,19 +31,19 @@ describe("AppShell", () => {
       [
         "Home",
         "Knowledge",
-        "Learned answers",
-        "Conversations",
         "Forms",
-        "Analytics",
-        "API keys",
-        "Team",
         "Branding",
+        "Install",
+        "Conversations",
+        "Learned answers",
+        "Analytics",
+        "Team",
       ],
     ],
     // no Branding for knowledge editors (2026-12-24)
-    ["knowledge_editor", ["Home", "Knowledge", "Learned answers", "Forms"]],
-    ["viewer", ["Home", "Knowledge", "Forms", "Analytics", "Branding"]],
-    ["agent", ["Home", "Conversations", "Forms", "Branding"]],
+    ["knowledge_editor", ["Home", "Knowledge", "Forms", "Learned answers"]],
+    ["viewer", ["Home", "Knowledge", "Forms", "Branding", "Analytics"]],
+    ["agent", ["Home", "Forms", "Branding", "Conversations"]],
   ] as const)("shows a %s only the pages they can use", async (role, links) => {
     mockFetch(sessionAs(role));
     renderWithProviders(<AppShell>page</AppShell>);
@@ -58,12 +58,24 @@ describe("AppShell", () => {
     expect(await menuLinks()).toEqual([
       "Home",
       "Knowledge",
+      "Branding",
+      "Install",
       "Conversations",
       "Analytics",
-      "API keys",
       "Team",
-      "Branding",
     ]);
+  });
+
+  it("groups the menu as in the mockup and leaves out empty groups (decision 0010)", async () => {
+    mockFetch(sessionAs("knowledge_editor", ["forms"]));
+    renderWithProviders(<AppShell>page</AppShell>);
+
+    await menuLinks();
+    const menu = screen.getAllByRole("navigation", { name: "Main" })[0];
+    expect(within(menu).getByText("Overview")).toBeInTheDocument();
+    expect(within(menu).getByText("Set up")).toBeInTheDocument();
+    expect(within(menu).getByText("Operate")).toBeInTheDocument(); // Learned answers
+    expect(within(menu).queryByText("Manage")).not.toBeInTheDocument(); // nothing to manage
   });
 
   it("marks the page you are on, and not its parent", async () => {

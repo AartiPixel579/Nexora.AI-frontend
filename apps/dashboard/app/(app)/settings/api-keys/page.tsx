@@ -1,6 +1,7 @@
 "use client";
 
-/** Settings > API keys (F03): owners and admins create, rotate and revoke keys. */
+/** Install (F03; was "API keys", decision 0010): owners and admins create, rotate and revoke
+ * keys, and copy the website code. */
 import { useState } from "react";
 
 import { ApiKeyList } from "@/components/api-keys/ApiKeyList";
@@ -38,9 +39,10 @@ function ApiKeys() {
     <>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">API keys</h1>
-          <p className="text-slate-600">
-            Publishable keys connect the chat widget on your website; secret keys connect your own
+          {/* "Install" in the menu and here (decision 0010); the page is restyled in part 3 */}
+          <h1 className="text-[30px] leading-tight font-semibold">Install</h1>
+          <p className="mt-1.5 text-[15px] text-slate-600">
+            Put the chat on your website with a publishable key; secret keys connect your own
             servers.
           </p>
         </div>

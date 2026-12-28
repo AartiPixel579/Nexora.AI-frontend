@@ -1,6 +1,6 @@
 "use client";
 
-/** Light / Dark / Device: the dashboard's colours (lib/theme.ts). */
+/** Light / Dark / Device: the dashboard's colours (lib/theme.ts); sits in the navy menu. */
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 
 const CHOICES: { value: ThemeChoice; label: string; icon: string }[] = [
@@ -15,7 +15,7 @@ export function ThemeSwitch() {
     <div
       role="radiogroup"
       aria-label="Colour theme"
-      className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs dark:border-white/12 dark:bg-white/5"
+      className="inline-flex w-fit rounded-[10px] bg-[#12303a] p-[3px] text-xs"
     >
       {CHOICES.map((item) => {
         const active = choice === item.value;
@@ -26,10 +26,8 @@ export function ThemeSwitch() {
             role="radio"
             aria-checked={active}
             onClick={() => choose(item.value)}
-            className={`flex items-center gap-1 rounded-md px-2 py-1 transition-colors ${
-              active
-                ? "bg-slate-900 text-white dark:bg-cyan-400/20 dark:text-cyan-100"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition-colors ${
+              active ? "bg-nx-cyan text-nx-navy" : "text-[#cfe3e8] hover:text-white"
             }`}
           >
             <span aria-hidden="true">{item.icon}</span>
