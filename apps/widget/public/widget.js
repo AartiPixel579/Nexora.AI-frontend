@@ -6,10 +6,15 @@
  *   <script src="https://<widget host>/widget.js" data-key="pk_..." async></script>
  *
  * Optional: data-color="#4F46E5" (button colour), data-position="left" (default: right).
- * A round button with a small robot appears in the corner; it opens the company's chat page
+ * A round button appears in the corner; it opens the company's chat page
  * (/c/<key>?embed=1 on the widget host) in a small panel. Nothing else on the page is touched
- * (one <style> with "nexora-" names for the robot's gentle float and blink; none when the
- * visitor's device asks for less motion).
+ * (one <style> with "nexora-" names for the robot's gentle float and blink and the hover
+ * ripple; no motion when the visitor's device asks for less).
+ *
+ * Decision 0019: the button shows the company's logo when they chose "Upload a picture" in
+ * Branding, and the Nexora.ai mascot otherwise (also while loading, or when anything fails).
+ * Without data-color it takes the Branding colour. Both come from /api/launcher on the
+ * widget host.
  */
 (function () {
   "use strict";
@@ -29,7 +34,8 @@
   window.__nexoraChatLoaded = true;
 
   var host = new URL(script.src, window.location.href).origin;
-  var color = script.getAttribute("data-color") || "#4F46E5";
+  var chosenColor = script.getAttribute("data-color"); // the pasted code wins
+  var color = chosenColor || "#4F46E5";
   var side = script.getAttribute("data-position") === "left" ? "left" : "right";
   var chatUrl = host + "/c/" + encodeURIComponent(key) + "?embed=1";
 
@@ -56,7 +62,13 @@
     ".nexora-robot{animation:nexora-float 3.2s ease-in-out infinite}" +
     ".nexora-robot .nexora-eyes{transform-origin:32px 31.5px;animation:nexora-blink 4.5s infinite}" +
     ".nexora-robot .nexora-antenna{animation:nexora-glow 2s ease-in-out infinite}" +
-    "@media (prefers-reduced-motion:reduce){.nexora-robot,.nexora-robot *{animation:none!important}}";
+    // The hover ripple: a ring in the button's colour spreading out (decision 0019)
+    "@keyframes nexora-ripple{0%{transform:scale(1);opacity:0.55}100%{transform:scale(1.55);opacity:0}}" +
+    ".nexora-launcher::before{content:'';position:absolute;inset:-3px;border-radius:50%;" +
+    "border:3px solid var(--nexora-color);opacity:0;pointer-events:none}" +
+    ".nexora-launcher:hover::before,.nexora-launcher:focus-visible::before{animation:nexora-ripple 1.3s ease-out infinite}" +
+    ".nexora-logo{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#fff;display:block}" +
+    "@media (prefers-reduced-motion:reduce){.nexora-robot,.nexora-robot *,.nexora-launcher::before{animation:none!important}}";
   var CLOSE_ICON =
     '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
@@ -64,11 +76,15 @@
     for (var name in rules) element.style[name] = rules[name];
   }
 
+  // What the closed button shows: the mascot until the company's logo has loaded
+  var launcherIcon = CHAT_ICON;
+
   var button = document.createElement("button");
   button.type = "button";
+  button.className = "nexora-launcher";
   button.setAttribute("aria-label", "Open chat");
   button.setAttribute("aria-expanded", "false");
-  button.innerHTML = CHAT_ICON;
+  button.innerHTML = launcherIcon;
   style(button, {
     position: "fixed",
     bottom: "20px",
@@ -88,6 +104,13 @@
     justifyContent: "center",
   });
   button.style[side] = "20px";
+  button.style.setProperty("--nexora-color", color);
+
+  function setColor(value) {
+    color = value;
+    button.style.backgroundColor = value;
+    button.style.setProperty("--nexora-color", value);
+  }
 
   var panel = document.createElement("div");
   style(panel, {
@@ -125,7 +148,7 @@
 
   function close() {
     panel.style.display = "none";
-    button.innerHTML = CHAT_ICON;
+    button.innerHTML = launcherIcon;
     button.setAttribute("aria-label", "Open chat");
     button.setAttribute("aria-expanded", "false");
   }
@@ -138,12 +161,48 @@
     if (event.key === "Escape" && panel.style.display !== "none") close();
   });
 
+  // The company's branding for the button (decision 0019). Any failure keeps the mascot.
+  function showLogo(url) {
+    var image = new Image();
+    image.onload = function () {
+      var logo = document.createElement("img");
+      logo.className = "nexora-logo";
+      logo.alt = "";
+      logo.src = url;
+      var holder = document.createElement("span");
+      holder.appendChild(logo);
+      launcherIcon = holder.innerHTML;
+      // (no overflow:hidden: the ripple ring grows outside the button)
+      if (panel.style.display === "none") button.innerHTML = launcherIcon;
+    };
+    image.src = url;
+  }
+  function loadBranding() {
+    if (!window.fetch) return;
+    window
+      .fetch(host + "/api/launcher?key=" + encodeURIComponent(key))
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (launcher) {
+        if (!launcher) return;
+        if (!chosenColor && /^#[0-9a-fA-F]{6}$/.test(launcher.color || "")) {
+          setColor(launcher.color);
+        }
+        if (launcher.avatar === "logo" && typeof launcher.logo_url === "string") {
+          if (/^https?:\/\//.test(launcher.logo_url)) showLogo(launcher.logo_url);
+        }
+      })
+      .catch(function () {});
+  }
+
   function mount() {
     var motion = document.createElement("style");
     motion.textContent = MOTION;
     document.head.appendChild(motion);
     document.body.appendChild(panel);
     document.body.appendChild(button);
+    loadBranding();
   }
   if (document.body) mount();
   else document.addEventListener("DOMContentLoaded", mount);
