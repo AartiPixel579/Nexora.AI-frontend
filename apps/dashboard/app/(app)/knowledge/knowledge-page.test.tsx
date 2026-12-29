@@ -73,7 +73,7 @@ describe("Knowledge page", () => {
 
     await user.click(await screen.findByRole("button", { name: "Add website" }));
     await user.type(screen.getByLabelText("Website address"), "www.acme.com/help/");
-    expect(screen.getByText(/Shown as "acme.com\/help"/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Name in the list")).toHaveValue("acme.com/help");
     await user.click(screen.getByRole("button", { name: "Add website" }));
 
     expect(
@@ -85,6 +85,33 @@ describe("Knowledge page", () => {
       url: "https://www.acme.com/help/",
     });
     expect(screen.queryByLabelText("Website address")).not.toBeInTheDocument();
+  });
+
+  it("lets you choose the website's name for the list", async () => {
+    const backend = mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([]),
+      "POST /api/core/v1/knowledge-sources": () => json(source({ name: "Help centre" }), 201),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<KnowledgePage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add website" }));
+    await user.type(screen.getByLabelText("Website address"), "www.acme.com/help");
+    const name = screen.getByLabelText("Name in the list");
+    expect(name).toHaveValue("acme.com/help"); // filled in from the address
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Add website" }));
+    expect(screen.getByRole("button", { name: "Add website" })).toBeDisabled(); // a name is needed
+    await user.type(name, "Help centre");
+    await user.click(screen.getByRole("button", { name: "Add website" }));
+
+    expect(
+      await screen.findByText('"Help centre" was added and is waiting for review.'),
+    ).toBeInTheDocument();
+    expect((await backend.calls("POST /api/core/v1/knowledge-sources")[0].json()).name).toBe(
+      "Help centre",
+    );
   });
 
   it("← Back closes the website line without adding anything", async () => {
@@ -134,6 +161,7 @@ describe("Knowledge page", () => {
     ]);
     const bar = within(screen.getByRole("region", { name: "Documents to add" }));
     expect(bar.getByLabelText("Name of Price list.pdf")).toHaveValue("Price list");
+    expect(bar.getAllByText("Name")).toHaveLength(2); // a visible, editable name for each file
     await user.clear(bar.getByLabelText("Name of Returns.pdf"));
     await user.type(bar.getByLabelText("Name of Returns.pdf"), "Returns policy");
     await user.click(bar.getByRole("button", { name: "Add 2 documents" }));

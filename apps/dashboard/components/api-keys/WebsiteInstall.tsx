@@ -28,6 +28,9 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Button, FormMessage } from "../ui";
 import { MAX_DOMAINS } from "./DomainsField";
 
+/** Shown in the example code until the real key is made (never a working key). */
+export const EXAMPLE_KEY = "pk_live_...";
+
 /** The newest active website (publishable) key, if any. */
 export function websiteKey(keys: readonly ApiKey[]): ApiKey | null {
   const active = keys
@@ -52,7 +55,8 @@ export function WebsiteInstall({ bot }: { bot: string }) {
   if (keys.isError) return <FormMessage kind="error">{errorMessage(keys.error)}</FormMessage>;
   const key = websiteKey(keys.data.items);
   const domains = key?.allowed_domains ?? [];
-  const shown = fullKey && key && fullKey.id === key.id ? fullKey.key : null;
+  // Your own code only with at least one website (an empty list would block every site)
+  const shown = fullKey && key && fullKey.id === key.id && domains.length > 0 ? fullKey.key : null;
   const busy = create.isPending || update.isPending || rotate.isPending;
 
   async function addDomain() {
@@ -171,24 +175,23 @@ export function WebsiteInstall({ bot }: { bot: string }) {
       </Step>
 
       <Step number={2} title="Paste this before </body> on every page">
-        {!key ? (
+        <CodeBlock code={websiteCode(shown ?? EXAMPLE_KEY)} example={!shown} />
+        {domains.length === 0 ? (
           <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
-            Add your website in step 1 to get the code.
+            Add at least one website in Step 1 first. Your own code, with your key, appears here
+            then.
           </p>
         ) : shown ? (
-          <>
-            <CodeBlock code={websiteCode(shown)} />
-            <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
-              Prefer a button?{" "}
-              <CopyLink label="Copy a “Chat with us” link" value={chatLink(shown)} />
-              {" · "}This code is shown only now: copy it before you leave this page.
-            </p>
-          </>
+          <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
+            Prefer a button? <CopyLink label="Copy a “Chat with us” link" value={chatLink(shown)} />
+            {" · "}This code is shown only now: copy it before you leave this page.
+          </p>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <p className="min-w-0 flex-1 text-sm text-nx-muted dark:text-[#9fc0c8]">
-              For safety the code is shown only right after the website key is made. Get it again
-              with a new key; then paste the new code on your website (the old code stops working).
+              This is an example. For safety your own code is shown only right after the website key
+              is made; get it again with a new key (the code already on your website then stops
+              working).
             </p>
             <Button variant="secondary" disabled={busy} onClick={() => setConfirmRotate(true)}>
               Get the code
@@ -201,29 +204,33 @@ export function WebsiteInstall({ bot }: { bot: string }) {
         number={3}
         title="Check it's working"
         action={
-          key ? (
-            <Button
-              disabled={keys.isFetching}
-              onClick={() => {
-                setCheckedAt(new Date());
-                void keys.refetch();
-              }}
-            >
-              {keys.isFetching ? "Checking…" : "Check installation"}
-            </Button>
-          ) : null
+          <Button
+            disabled={domains.length === 0 || keys.isFetching}
+            onClick={() => {
+              setCheckedAt(new Date());
+              void keys.refetch();
+            }}
+          >
+            {keys.isFetching ? "Checking…" : "Check installation"}
+          </Button>
         }
       >
-        {key?.last_used_at ? (
-          <p className="text-sm text-emerald-700 dark:text-emerald-300">
-            ✓ Working: the chat was last used {formatShort(key.last_used_at)}
-            {domains.length ? ` on ${domains.join(", ")}` : ""}.
+        <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+          Checks whether the chat has been seen live on your website (the last time your website key
+          was used).
+        </p>
+        {domains.length === 0 ? (
+          <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
+            Add at least one website in Step 1 first.
+          </p>
+        ) : key?.last_used_at ? (
+          <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            ✓ Found on {domains.join(", ")} · last seen {formatShort(key.last_used_at)}
           </p>
         ) : (
           <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
-            {checkedAt
-              ? "Not seen yet. Open your website, send the chat a message, then check again."
-              : "After pasting the code, open your website and send the chat a message."}
+            {checkedAt ? "Still not seen. " : ""}Not seen yet — paste the script on your website and
+            open a page.
           </p>
         )}
       </Step>
@@ -292,21 +299,23 @@ function useCopy() {
   return { copied, failed, copy };
 }
 
-function CodeBlock({ code }: { code: string }) {
+function CodeBlock({ code, example = false }: { code: string; example?: boolean }) {
   const { copied, failed, copy } = useCopy();
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-start gap-3 rounded-xl bg-nx-navy px-4 py-3">
+      <div className="flex items-start gap-3 rounded-xl bg-[#0B1D24] px-4 py-3">
         <code
-          aria-label="Website code"
+          aria-label={example ? "Example code" : "Website code"}
           className="min-w-0 flex-1 font-mono text-[13px] break-all text-[#bfe9ee] select-all"
         >
           {code}
         </code>
         <button
           type="button"
+          disabled={example}
+          title={example ? "An example: add a website in Step 1 to get your own code" : undefined}
           onClick={() => void copy(code)}
-          className="shrink-0 rounded-lg bg-nx-cyan px-3 py-1.5 text-sm font-semibold text-nx-navy"
+          className="shrink-0 rounded-lg bg-nx-cyan px-3 py-1.5 text-sm font-semibold text-nx-navy disabled:cursor-not-allowed disabled:opacity-40"
         >
           {copied ? "Copied ✓" : "Copy"}
         </button>

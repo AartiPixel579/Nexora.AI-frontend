@@ -137,7 +137,7 @@ export function UploadBar({
         <span className="text-sm text-nx-muted dark:text-[#9fc0c8]">
           {busy
             ? `Uploading ${done + 1} of ${usable.length}…`
-            : `${usable.length} ${usable.length === 1 ? "document" : "documents"} to add. Names come from the file names; click one to change it.`}
+            : `${usable.length} ${usable.length === 1 ? "document" : "documents"} to add. Each name is how it shows in the list; change it if you like.`}
         </span>
         <span className="grow" />
         <Button onClick={() => void upload()} disabled={busy || !ready}>
@@ -157,20 +157,23 @@ export function UploadBar({
             >
               {item.file.name.split(".").pop()?.toUpperCase()}
             </span>
-            <input
-              aria-label={`Name of ${item.file.name}`}
-              value={item.name}
-              maxLength={200}
-              disabled={busy || item.problem !== null}
-              onChange={(event) =>
-                setChosen(
-                  chosen.map((other, at) =>
-                    at === index ? { ...other, name: event.target.value } : other,
-                  ),
-                )
-              }
-              className="min-w-0 flex-[0_1_22rem] rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-semibold text-nx-ink hover:border-nx-field focus:border-nx-field dark:text-white dark:hover:border-[#2a4b55]"
-            />
+            <label className="flex min-w-0 flex-[0_1_26rem] items-center gap-2 text-xs font-semibold text-nx-muted dark:text-[#9fc0c8]">
+              Name
+              <input
+                aria-label={`Name of ${item.file.name}`}
+                value={item.name}
+                maxLength={200}
+                disabled={busy || item.problem !== null}
+                onChange={(event) =>
+                  setChosen(
+                    chosen.map((other, at) =>
+                      at === index ? { ...other, name: event.target.value } : other,
+                    ),
+                  )
+                }
+                className={`min-w-0 flex-1 font-normal ${BOX} min-h-9! py-1.5!`}
+              />
+            </label>
             <span className="text-xs text-nx-muted dark:text-[#9fc0c8]">
               {item.file.name} · {formatBytes(item.file.size)}
             </span>
@@ -197,16 +200,24 @@ export function WebsiteBar({
   onAdded: (name: string) => void;
 }) {
   const id = useId();
+  const nameId = useId();
   const [address, setAddress] = useState("");
+  // The name in the list: filled in from the address until the person types their own
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const add = useAddSource();
-  const name = nameFromUrl(address);
+  const suggested = nameFromUrl(address);
+  const name = (typedName ?? suggested ?? "").trim();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!name) {
+    if (!suggested) {
       setError("Enter a website address like www.yourcompany.com.");
+      return;
+    }
+    if (!name) {
+      setError("Give the website a name for the list.");
       return;
     }
     try {
@@ -243,16 +254,31 @@ export function WebsiteBar({
           onChange={(event) => setAddress(event.target.value)}
           className={`min-w-0 flex-1 ${BOX}`}
         />
-        <Button type="submit" disabled={add.isPending || !address.trim()}>
+        <label
+          htmlFor={nameId}
+          className="text-sm font-semibold text-nx-ink dark:text-white"
+          aria-hidden="true"
+        >
+          Name
+        </label>
+        <input
+          id={nameId}
+          aria-label="Name in the list"
+          value={typedName ?? suggested ?? ""}
+          maxLength={200}
+          placeholder="Name in the list"
+          onChange={(event) => setTypedName(event.target.value)}
+          className={`w-56 ${BOX}`}
+        />
+        <Button type="submit" disabled={add.isPending || !address.trim() || !name}>
           {add.isPending ? "Adding…" : "Add website"}
         </Button>
       </div>
-      {name ? (
-        <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
-          Shown as &quot;{name}&quot; (change it later with ⋯ → Edit). The chatbot reads the pages
-          after an owner or admin approves it.
-        </p>
-      ) : null}
+      <p className="text-xs text-nx-muted dark:text-[#9fc0c8]">
+        The name is how it shows in the list
+        {suggested ? " (filled in from the address; change it if you like)" : ""}. The chatbot reads
+        the pages after an owner or admin approves it.
+      </p>
       {error ? <FormMessage kind="error">{error}</FormMessage> : null}
     </form>
   );

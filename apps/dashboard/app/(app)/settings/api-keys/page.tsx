@@ -70,12 +70,12 @@ function ApiKeys() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
-          Website keys (pk_) run the chat on your websites; secret keys (sk_) connect your own
-          servers.
+          Secret keys (sk_) connect your own servers. The website key (pk_) is made in &quot;Add to
+          your website&quot;.
         </p>
         {!creating && !secret ? (
           <Button className="shrink-0" onClick={() => setCreating(true)}>
-            Create key
+            New secret key
           </Button>
         ) : null}
       </div>
@@ -83,7 +83,7 @@ function ApiKeys() {
       {secret ? <SecretOnce created={secret} onDone={() => setSecret(null)} /> : null}
 
       {creating ? (
-        <Card title="New API key">
+        <Card title="New secret key">
           <CreateKeyForm onCreated={showSecret} onCancel={() => setCreating(false)} />
         </Card>
       ) : null}
