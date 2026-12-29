@@ -1,14 +1,19 @@
 "use client";
 
-/** The company's API keys with edit, rotate and revoke (F03). The full key is never listed. */
+/**
+ * The company's API keys (F03) as the mockup's table: Name, Type, Key, Created · last used,
+ * and a ⋯ menu with Edit, Rotate and Revoke (each confirmed; no red button on every row).
+ * The full key is never listed.
+ */
 import { useState } from "react";
 
 import type { ApiKey, ApiKeyWithSecret } from "@/lib/api";
 import { useRevokeApiKey, useRotateApiKey, useUpdateApiKey } from "@/lib/api-keys";
 import { ApiError, errorMessage, type FieldErrors } from "@/lib/errors";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatShort } from "@/lib/format";
 
 import { ConfirmDialog } from "../ConfirmDialog";
+import { MenuItem, RowMenu } from "../RowMenu";
 import { Button, FormMessage, TextField } from "../ui";
 import { DomainsField } from "./DomainsField";
 
@@ -43,73 +48,107 @@ export function ApiKeyList({ keys, onRotated }: Props) {
   }
 
   if (keys.length === 0) {
-    return <p className="text-sm text-slate-600">No API keys yet.</p>;
+    return (
+      <p className="text-sm text-nx-muted dark:text-[#9fc0c8]">
+        No developer keys yet. Website keys are made in &quot;Add to your website&quot;.
+      </p>
+    );
   }
 
   return (
     <div className="flex flex-col gap-3">
       {error ? <FormMessage kind="error">{error}</FormMessage> : null}
-      <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-        {keys.map((key) => (
-          <li
-            key={key.id}
-            aria-label={key.name}
-            className={`flex flex-col gap-2 p-4 ${key.revoked_at ? "bg-slate-50 text-slate-500" : ""}`}
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-medium">{key.name}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  key.type === "secret"
-                    ? "bg-purple-100 text-purple-800"
-                    : "bg-sky-100 text-sky-800"
-                }`}
+      <div className="nexora-glass overflow-x-auto rounded-2xl">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-nx-page text-xs font-semibold whitespace-nowrap text-nx-muted dark:bg-[#0d222a] dark:text-[#9fc0c8]">
+            <tr>
+              <th scope="col" className="px-4 py-2.5">
+                Name
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Type
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Key
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Created · last used
+              </th>
+              <th scope="col" className="px-4 py-2.5 text-right">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-nx-line dark:divide-nx-line-dark">
+            {keys.map((key) => (
+              <tr
+                key={key.id}
+                aria-label={key.name}
+                className={`align-middle ${key.revoked_at ? "text-nx-muted dark:text-[#9fc0c8]" : ""}`}
               >
-                {key.type === "secret" ? "Secret" : "Publishable"}
-              </span>
-              <code className="font-mono text-sm">
-                {key.prefix}…{key.last4}
-              </code>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  key.revoked_at ? "bg-slate-200 text-slate-700" : "bg-green-100 text-green-800"
-                }`}
-              >
-                {key.revoked_at ? (key.replaced_by ? "Rotated" : "Revoked") : "Active"}
-              </span>
-              {!key.revoked_at ? (
-                <span className="ml-auto flex gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setEditing(editing === key.id ? null : key.id)}
+                <td className="px-4 py-2.5">
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-nx-ink dark:text-white">{key.name}</span>
+                    {key.revoked_at ? (
+                      <span className="text-xs">
+                        {key.replaced_by ? "Rotated" : "Revoked"} {formatShort(key.revoked_at)}
+                      </span>
+                    ) : key.type === "publishable" && key.allowed_domains.length ? (
+                      <span className="truncate text-xs text-nx-muted dark:text-[#9fc0c8]">
+                        {key.allowed_domains.join(", ")}
+                      </span>
+                    ) : null}
+                  </div>
+                  {editing === key.id ? (
+                    <EditKeyForm apiKey={key} onDone={() => setEditing(null)} />
+                  ) : null}
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                      key.type === "secret"
+                        ? "bg-purple-50 text-purple-800 dark:bg-purple-400/10 dark:text-purple-200"
+                        : "bg-sky-50 text-sky-800 dark:bg-sky-400/10 dark:text-sky-200"
+                    }`}
                   >
-                    Edit
-                  </Button>
-                  <Button variant="secondary" onClick={() => setConfirm({ action: "rotate", key })}>
-                    Rotate
-                  </Button>
-                  <Button variant="danger" onClick={() => setConfirm({ action: "revoke", key })}>
-                    Revoke
-                  </Button>
-                </span>
-              ) : null}
-            </div>
-            <p className="text-xs text-slate-600">
-              Created {formatDate(key.created_at)} by {key.created_by.name} · Last used{" "}
-              {key.last_used_at ? formatDate(key.last_used_at) : "never"}
-              {key.revoked_at ? ` · Revoked ${formatDate(key.revoked_at)}` : ""}
-            </p>
-            {key.type === "publishable" ? (
-              <p className="text-xs text-slate-600">
-                Domains: {key.allowed_domains.length ? key.allowed_domains.join(", ") : "none"}
-              </p>
-            ) : null}
-            {editing === key.id ? (
-              <EditKeyForm apiKey={key} onDone={() => setEditing(null)} />
-            ) : null}
-          </li>
-        ))}
-      </ul>
+                    {key.type === "secret" ? "Secret" : "Website"}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  <code className="font-mono text-[13px]">
+                    {key.prefix}…{key.last4}
+                  </code>
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  <span title={`Created ${formatDate(key.created_at)} by ${key.created_by.name}`}>
+                    {formatShort(key.created_at)}
+                  </span>
+                  <span className="block text-xs text-nx-muted dark:text-[#9fc0c8]">
+                    {key.last_used_at ? `Last used ${formatShort(key.last_used_at)}` : "Never used"}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 text-right">
+                  {!key.revoked_at ? (
+                    <div className="flex justify-end">
+                      <RowMenu name={key.name}>
+                        <MenuItem onClick={() => setEditing(editing === key.id ? null : key.id)}>
+                          Edit
+                        </MenuItem>
+                        <MenuItem onClick={() => setConfirm({ action: "rotate", key })}>
+                          Rotate
+                        </MenuItem>
+                        <MenuItem danger onClick={() => setConfirm({ action: "revoke", key })}>
+                          Revoke
+                        </MenuItem>
+                      </RowMenu>
+                    </div>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {confirm ? (
         <ConfirmDialog
@@ -169,7 +208,7 @@ function EditKeyForm({ apiKey, onDone }: { apiKey: ApiKey; onDone: () => void })
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-3 rounded-md border border-slate-200 p-4">
+    <div className="mt-2 flex max-w-md flex-col gap-3 rounded-xl border border-nx-line p-3 dark:border-nx-line-dark">
       {error ? <FormMessage kind="error">{error}</FormMessage> : null}
       <TextField
         label="Name"
