@@ -26,6 +26,7 @@ import {
 import { useFlash } from "@/lib/use-flash";
 
 import { ConfirmDialog } from "../ConfirmDialog";
+import { HandoffSwitch } from "./HandoffSwitch";
 import { Button, Card, FormMessage, Spinner, TextField } from "../ui";
 
 export function QueryTypes() {
@@ -57,6 +58,7 @@ export function QueryTypes() {
   return (
     <Card title="Query types">
       <div className="flex flex-col gap-4">
+        <HandoffSwitch />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="max-w-2xl text-sm text-slate-600 dark:text-[#9fc0c8]">
             When the assistant cannot help, it hands the chat to a person. It picks the type whose

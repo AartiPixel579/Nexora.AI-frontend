@@ -31,6 +31,13 @@
 - **Hidden features (0031):** while `human_handoff` is hidden, neither the section nor the
   switch is shown, and nothing is called.
 
+- **The company's own switch** (added after the first live test): every company starts with
+  `enabled_features.human_handoff` off, and until now the dashboard had no place to switch
+  it on, so the chat never handed over. The Query types card now starts with "Hand-over to a
+  person is on / off" and a switch for owners and admins (`branding.edit`); others read the
+  state and "An owner or admin can switch it on." It saves `enabled_features` with
+  `expected_version` like every settings change (a new live version, with a change note).
+
 ### Part b: Handoff inbox (PR #53)
 
 - **Own page `/handoff`** ("Handoff inbox", Operate group, before Conversations) for owners,

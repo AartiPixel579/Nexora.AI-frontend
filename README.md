@@ -113,6 +113,8 @@ npm run api:types
 
 ## Handing chats to a person (dashboard)
 
+- **Switch it on per company:** Team and query types > "Hand-over to a person" (owners,
+  admins). Every company starts with it off.
 - **Team > Query types** (owners, admins): the kinds of questions the assistant hands over
   ("Billing", "Technical") and their specialists (owners and Handoff specialists). "General"
   catches everything else and cannot be deleted.
