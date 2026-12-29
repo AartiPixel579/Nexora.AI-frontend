@@ -294,7 +294,7 @@ export function sourceAcknowledgement(source: KnowledgeSource): string {
 
 /**
  * The list's short "Added · approved" cell (mockup): who added the newest version, and who
- * approved or rejected it ("Approved by Aarti Goyal"). The full text with dates is
+ * approved or rejected it ("Approved by Aarti Goyal (Owner)"). The full text with dates is
  * sourceAcknowledgement (shown on hover and in History).
  */
 export function sourceAddedLines(source: KnowledgeSource): {
@@ -302,7 +302,8 @@ export function sourceAddedLines(source: KnowledgeSource): {
   reviewed: string | null;
 } {
   if (source.version_added_at) {
-    const reviewer = source.version_reviewed_by?.name;
+    // "Approved by Aarti Goyal (Owner)": the role in brackets, as it was then (Aarti)
+    const reviewer = actorText(source.version_reviewed_by);
     const verb = source.version_review === "rejected" ? "Rejected" : "Approved";
     return {
       added: actorText(source.version_added_by),

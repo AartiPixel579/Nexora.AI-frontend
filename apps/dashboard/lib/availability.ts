@@ -1,28 +1,16 @@
 "use client";
 
 /**
- * "Available" for handed-over chats (backend decision 0035): a specialist gets new chats
- * only while the switch is on AND the dashboard checked in within the last 2 minutes. The
- * dashboard checks in every 30 seconds while it is open (owners and Handoff specialists).
+ * Being reachable for handed-over chats (backend decisions 0035, 0040): a specialist gets new
+ * chats while the dashboard is open, which it shows by checking in every 30 seconds. The
+ * Available/Away switch is gone (Aarti, 2026-12-29: unnecessary).
  */
-import { useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { api } from "./api";
-import { useAuth } from "./auth";
-import { unwrap } from "./errors";
 import { usePermissions } from "./roles";
 
 export const HEARTBEAT_MS = 30_000;
-
-export function useSetAvailable() {
-  const { updateUser } = useAuth();
-  return useMutation({
-    mutationFn: async (available: boolean) =>
-      unwrap(await api.PUT("/v1/auth/me/availability", { body: { available } })),
-    onSuccess: (me) => updateUser(me),
-  });
-}
 
 /** Check in now and every 30 seconds, and again when the tab is shown after a while. */
 export function useHeartbeat() {

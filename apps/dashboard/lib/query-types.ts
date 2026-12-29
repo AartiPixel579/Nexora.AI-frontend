@@ -84,10 +84,9 @@ export function queryTypeError(error: unknown): string {
 }
 
 /** "Priya (online)", "Asha (away)" - for the list and screen readers. */
-export function specialistState(specialist: { available: boolean; online: boolean }): string {
-  if (specialist.available && specialist.online) return "available";
-  if (specialist.available) return "available, dashboard closed";
-  return "away";
+/** Online = the dashboard is open: new chats go to them (no Away switch, decision 0040). */
+export function specialistState(specialist: { online: boolean }): string {
+  return specialist.online ? "online" : "offline";
 }
 
 /** Sort: General last, the others by name. */

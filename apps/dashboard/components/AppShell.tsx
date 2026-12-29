@@ -12,11 +12,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/lib/auth";
+import { useHeartbeat } from "@/lib/availability";
 import { useCandidateCount } from "@/lib/candidates";
 import { useWaitingCount } from "@/lib/handoff";
 import { usePermissions, type Permission } from "@/lib/roles";
 
-import { AvailableSwitch } from "./AvailableSwitch";
 import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -252,9 +252,6 @@ function Account({ onNavigate }: { onNavigate?: () => void }) {
   if (!user) return null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="px-1 empty:hidden">
-        <AvailableSwitch onDark />
-      </div>
       <ThemeSwitch />
       <div className="flex items-center gap-2.5 border-t border-nx-line-dark px-2.5 pt-3">
         <span
@@ -298,6 +295,8 @@ function Account({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  // Specialists get handed-over chats while the dashboard is open (decision 0040): no switch
+  useHeartbeat();
   const pathname = usePathname();
   // The phone menu remembers the page it was opened on: a new page closes it by itself
   const [openedOn, setOpenedOn] = useState<string | null>(null);
