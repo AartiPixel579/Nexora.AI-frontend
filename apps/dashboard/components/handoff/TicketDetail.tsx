@@ -36,7 +36,9 @@ export function TicketDetail({ id, onClose }: { id: string; onClose: () => void 
   const { user } = useAuth();
   const can = usePermissions();
   const ticket = useTicket(id);
-  const readsChat = can("viewConversations");
+  // Everyone in the Handoff inbox reads the handed-over chat (backend 0033 update: chat-service
+  // opens handed-over conversations to handoff.view), not only who reads every conversation
+  const readsChat = can("viewConversations") || can("viewHandoffInbox");
   const messages = useLiveMessages(ticket.data?.conversation_id ?? null, readsChat);
   const [done, setDone] = useFlash<string>();
   const [error, setError] = useState<string | null>(null);
@@ -115,9 +117,7 @@ export function TicketDetail({ id, onClose }: { id: string; onClose: () => void 
             {messages.data ? <MessageThread messages={messages.data} /> : null}
           </section>
         ) : (
-          <p className="text-sm text-nx-muted">
-            Only owners and Handoff specialists read the conversation.
-          </p>
+          <p className="text-sm text-nx-muted">Your role cannot read this conversation.</p>
         )}
 
         {mine && !resolved && can("answerHandoffs") ? (
@@ -222,7 +222,7 @@ function Actions({
               void run(async () => {
                 await changeType.mutateAsync({ id: ticketId, queryTypeId: moveTo });
                 setMoveTo("");
-              }, "Moved. It goes to an available specialist of that type, or waits there.")
+              }, "Moved. It goes to a specialist of that type who has the dashboard open, or waits there.")
             }
           >
             Move

@@ -60,8 +60,8 @@ export function QueryTypes() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="max-w-2xl text-sm text-slate-600 dark:text-[#9fc0c8]">
             When the assistant cannot help, it hands the chat to a person. It picks the type whose
-            description fits best and gives the chat at once to one of its specialists who is
-            available. If nobody is, the chat waits until someone takes it.
+            description fits best and gives the chat at once to one of its specialists who has the
+            dashboard open. If nobody has, the chat waits until someone takes it.
           </p>
           {editing === null ? (
             <Button
@@ -180,11 +180,7 @@ function Specialists({ type }: { type: QueryType }) {
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
-                state === "available"
-                  ? "bg-emerald-500"
-                  : person.available
-                    ? "bg-amber-400"
-                    : "bg-slate-400"
+                state === "online" ? "bg-emerald-500" : "bg-slate-400"
               }`}
             />
             {person.name}

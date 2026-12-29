@@ -190,7 +190,8 @@ describe("Knowledge page: versions", () => {
     const row = await screen.findByRole("row", { name: "Help centre" });
     // short, as in the mockup; the full text with dates on hover
     expect(within(row).getByText("Asha (Owner)")).toBeInTheDocument();
-    const approved = within(row).getByText("Approved by Asha");
+    // the approver with their role in brackets (Aarti, 2026-12-29)
+    const approved = within(row).getByText("Approved by Asha (Owner)");
     expect(approved.closest("td")).toHaveAttribute(
       "title",
       expect.stringMatching(/Added .+ by Asha \(Owner\) · Approved .+ by Asha \(Owner\)/),

@@ -62,10 +62,8 @@ describe("Query types", () => {
     const billing = items[0];
     expect(within(billing).getByText("2 open chats")).toBeInTheDocument();
     expect(within(billing).getByText("e.g. “Where is my refund?”")).toBeInTheDocument();
-    expect(within(billing).getByRole("listitem", { name: "Priya, available" })).toBeInTheDocument();
-    expect(
-      within(billing).getByRole("listitem", { name: "Arjun, available, dashboard closed" }),
-    ).toBeInTheDocument();
+    expect(within(billing).getByRole("listitem", { name: "Priya, online" })).toBeInTheDocument();
+    expect(within(billing).getByRole("listitem", { name: "Arjun, offline" })).toBeInTheDocument();
 
     const general = items[1];
     expect(

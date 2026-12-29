@@ -64,6 +64,21 @@ describe("SignupForm", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("says when the company is already registered (backend decision 0040)", async () => {
+    const taken =
+      "A company with this name is already registered. If it is yours, ask its owner to add you as a teammate.";
+    mockFetch({
+      "POST /api/auth/refresh": () => apiError(401, "not_authenticated"),
+      "POST /api/auth/register": () => apiError(400, "validation_error", { company_name: [taken] }),
+    });
+    renderWithProviders(<SignupForm />);
+
+    await fillIn();
+
+    expect(await screen.findByLabelText("Company name")).toHaveAccessibleDescription(taken);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("keeps the button disabled until every field is filled in", async () => {
     mockFetch({ "POST /api/auth/refresh": () => apiError(401, "not_authenticated") });
     renderWithProviders(<SignupForm />);

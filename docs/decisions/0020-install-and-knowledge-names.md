@@ -45,3 +45,16 @@
 2. **Analytics time zone.** Analytics › Conversations by day now sends the browser's UTC offset
    (`tz=+05:30`) instead of the zone name. Chrome in India reports `Asia/Calcutta`, which the core
    image (no time zone data) refused with "Invalid input" (backend 0038 update).
+
+## Update 2026-12-29 (2): no Away switch; the approver's role; one registration per company
+
+1. **No Available/Away switch.** The switch is removed from every dashboard.
+   - Specialists check in while the dashboard is open, and that is what routing uses (backend
+     0040).
+   - The query-type list shows specialists as **online** or **offline**.
+   - The Handoff inbox shows the handed-over chat to everyone who has the inbox, Admins included
+     (backend 0033 update).
+2. **The approver's role.** Knowledge › Added · approved now reads "Approved by Aarti Goyal
+   (Owner)", with the approver's role at the time in brackets.
+3. **One registration per company.** Sign-up shows the backend's message next to Company name
+   when the company is already registered (backend 0040).

@@ -44,8 +44,8 @@ const RULES = {
   manageTeam: ["owner", "admin"],
   /** Query types: add, change, delete, choose specialists (/v1/query-types, decision 0035) */
   manageQueryTypes: ["owner", "admin"],
-  /** Answer handed-over chats: the Available switch, check-ins, reply (decision 0035) */
-  answerHandoffs: ["owner", "agent"],
+  /** Answer handed-over chats: check-ins, reply (0035); Admins too by default (0033 update) */
+  answerHandoffs: ["owner", "admin", "agent"],
   /** The Handoff inbox (/v1/tickets): admins see the tickets but not the chats */
   viewHandoffInbox: ["owner", "admin", "agent"],
   /** Roles and permissions: add roles, tick what each role may do (decision 0033) */

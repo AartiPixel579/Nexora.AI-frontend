@@ -238,7 +238,11 @@ describe("Handoff inbox", () => {
     await user.selectOptions(await within(detail).findByLabelText("Move to"), "g1");
     await user.click(within(detail).getByRole("button", { name: "Move" }));
 
-    expect(await screen.findByText(/Moved\. It goes to an available specialist/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        /Moved\. It goes to a specialist of that type who has the dashboard open/,
+      ),
+    ).toBeVisible();
     expect(await backend.calls("POST /api/core/v1/tickets/t1/query-type")[0].json()).toEqual({
       query_type_id: "g1",
     });
@@ -257,24 +261,20 @@ describe("Handoff inbox", () => {
     expect(await screen.findByRole("button", { name: "Back to the list" })).toBeVisible();
   });
 
-  it("admins see the ticket but not the conversation", async () => {
+  it("admins read the handed-over conversation (backend 0033 update)", async () => {
     navigation.search = "ticket=t1";
     const backend = mockFetch({
       ...sessionAs("admin"),
       [LIST]: () => page([TICKET]),
       [TYPES]: types,
       "GET /api/core/v1/tickets/t1": () => json(TICKET),
+      [MESSAGES]: () => page([message("m1", "user", "Hello?", "2026-12-28T10:00:00Z")]),
     });
     renderWithProviders(<HandoffInboxPage />);
 
     const detail = await screen.findByLabelText("Handed-over chat");
-    expect(
-      within(detail).getByText("Only owners and Handoff specialists read the conversation."),
-    ).toBeVisible();
-    expect(
-      within(detail).queryByRole("button", { name: "Take this chat" }),
-    ).not.toBeInTheDocument();
-    expect(backend.calls(MESSAGES)).toHaveLength(0);
+    expect(await within(detail).findByText("Hello?")).toBeVisible();
+    expect(backend.calls(MESSAGES).length).toBeGreaterThan(0);
   });
 
   it("asks only for newer messages every 5 seconds", async () => {
