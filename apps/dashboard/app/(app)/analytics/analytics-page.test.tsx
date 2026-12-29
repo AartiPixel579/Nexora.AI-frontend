@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { apiError, json, mockFetch } from "@/test/fetch-mock";
 import { renderWithProviders, sessionAs } from "@/test/render";
 
+import { browserUtcOffset } from "@/lib/analytics";
+
 import AnalyticsPage from "./page";
 
 const USAGE = "GET /api/core/v1/usage";
@@ -85,6 +87,14 @@ describe("Analytics page", () => {
     expect(tile("Answer rate")).toHaveTextContent("answered ÷ asked");
   });
 
+  it("sends the time zone as a UTC offset (servers without time zone data)", () => {
+    const india = { getTimezoneOffset: () => -330 } as Date;
+    const newYork = { getTimezoneOffset: () => 240 } as Date;
+    expect(browserUtcOffset(india)).toBe("+05:30");
+    expect(browserUtcOffset(newYork)).toBe("-04:00");
+    expect(browserUtcOffset({ getTimezoneOffset: () => 0 } as Date)).toBe("+00:00");
+  });
+
   it("draws conversations by day, in the browser's time zone, with a table for screen readers", async () => {
     const backend = backendWith();
     renderWithProviders(<AnalyticsPage />);
@@ -95,7 +105,7 @@ describe("Analytics page", () => {
     expect(rows[3]).toHaveTextContent("4");
     expect(screen.getByText(/Highest: 4 conversations/)).toBeInTheDocument();
     const sent = new URL(backend.calls(DAILY)[0].url).searchParams;
-    expect(sent.get("tz")).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(sent.get("tz")).toMatch(/^[+-]\d{2}:\d{2}$/); // an offset, e.g. "+05:30"
     expect(sent.get("from")).toMatch(/^\d{4}-\d{2}-01T00:00:00\.000Z$/);
   });
 
