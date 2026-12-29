@@ -8,7 +8,7 @@
  */
 import { useState, type FormEvent } from "react";
 
-import type { QueryType, User } from "@/lib/api";
+import type { QueryType } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
 import {
   MAX_QUERY_TYPES,
@@ -19,10 +19,10 @@ import {
   useDeleteQueryType,
   useQueryTypes,
   useSpecialistChoices,
+  type SpecialistChoice,
   useUpdateQueryType,
   type QueryTypeInput,
 } from "@/lib/query-types";
-import { roleLabel } from "@/lib/team";
 import { useFlash } from "@/lib/use-flash";
 
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -202,7 +202,7 @@ function QueryTypeForm({
   onCancel,
 }: {
   type: QueryType | null;
-  choices: User[];
+  choices: SpecialistChoice[];
   onSaved: (name: string) => void;
   onCancel: () => void;
 }) {
@@ -218,12 +218,13 @@ function QueryTypeForm({
   const [error, setError] = useState<string | null>(null);
   const busy = create.isPending || update.isPending;
 
-  // Specialists already chosen stay listed even if they are not in the first 100 teammates
-  const people = [
+  // Specialists already chosen stay listed (e.g. their role lost the permission since):
+  // the owner can untick them
+  const people: { id: string; name: string; role_name: string }[] = [
     ...choices,
     ...(type?.specialists ?? [])
       .filter((person) => !choices.some((user) => user.id === person.id))
-      .map((person) => ({ ...person, role: "agent" as const }) as unknown as User),
+      .map((person) => ({ id: person.id, name: person.name, role_name: "No longer allowed" })),
   ];
 
   function toggle(id: string) {
@@ -307,7 +308,7 @@ function QueryTypeForm({
                 onChange={() => toggle(person.id)}
               />
               {person.name}
-              <span className="text-xs text-nx-muted">{roleLabel(person.role)}</span>
+              <span className="text-xs text-nx-muted">{person.role_name}</span>
             </label>
           ))
         )}

@@ -31,3 +31,15 @@ permissions in `Me.permissions` (and in the token as `perms`).
    says so instead of its default description. The Roles card links to the new page.
 7. Changes reach teammates at their next sign-in or within 15 minutes (token refresh). The
    page says so.
+
+## Update 2026-12-29: specialists by permission
+
+- The query-type specialist picker no longer uses a fixed list of roles (it only offered Owner
+  and Handoff specialist). It now lists `GET /v1/query-types/specialist-choices`: everyone
+  whose role has "Answer handed-over chats". That is Owner, Admin and Handoff specialist by
+  default, plus any role the owner ticks.
+- Each person shows their role's shown name, including roles the owner made.
+- A specialist whose role lost the permission stays listed as "No longer allowed", so the
+  owner can untick them.
+- Backend decision 0033 update. Admins now answer handed-over chats by default and see the
+  Available switch.

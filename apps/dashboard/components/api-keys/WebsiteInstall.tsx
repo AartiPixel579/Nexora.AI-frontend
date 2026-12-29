@@ -78,6 +78,11 @@ export function WebsiteInstall({ bot }: { bot: string }) {
     try {
       if (key) {
         await update.mutateAsync({ id: key.id, allowed_domains: [...domains, host] });
+        // First domain on an unused key with no code in memory: rotate once so the live code appears at once
+        if (domains.length === 0 && !shown && !key.last_used_at) {
+          const rotated = await rotate.mutateAsync(key.id);
+          setFullKey({ id: rotated.api_key.id, key: rotated.key });
+        }
       } else {
         // The first website: make the website key, and show its code at once
         const created = await create.mutateAsync({
@@ -284,13 +289,14 @@ function Step({
   );
 }
 
-function useCopy() {
-  const [copied, setCopied] = useState(false);
+function useCopy(resetKey?: string) {
+  const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const copied = copiedValue !== null && copiedValue === (resetKey ?? copiedValue);
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
+      setCopiedValue(value);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -300,7 +306,7 @@ function useCopy() {
 }
 
 function CodeBlock({ code, example = false }: { code: string; example?: boolean }) {
-  const { copied, failed, copy } = useCopy();
+  const { copied, failed, copy } = useCopy(code);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-3 rounded-xl bg-[#0B1D24] px-4 py-3">
