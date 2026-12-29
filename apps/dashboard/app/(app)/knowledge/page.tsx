@@ -9,10 +9,10 @@ import { UploadBar, WebsiteBar, useFilePicker } from "@/components/knowledge/Qui
 import { SourceList } from "@/components/knowledge/SourceList";
 import { STATUS_INFO } from "@/components/knowledge/StatusBadge";
 import { Pagination } from "@/components/Pagination";
-import { Button, FormMessage, PageHeader, SearchField, Segmented, Spinner } from "@/components/ui";
+import { Button, FormMessage, PageHeader, SearchField, Spinner } from "@/components/ui";
 import { PAGE_SIZE, type KnowledgeSourceStatus, type KnowledgeSourceType } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { useSourceCount, useSources } from "@/lib/knowledge";
+import { useSources } from "@/lib/knowledge";
 import { usePermissions } from "@/lib/roles";
 import { useDebounced } from "@/lib/use-debounced";
 import { useFlash } from "@/lib/use-flash";
@@ -43,9 +43,6 @@ function KnowledgeFromUrl(props: KnowledgeProps) {
 
 type KnowledgeProps = { canEdit: boolean; canReview: boolean };
 
-/** The status tabs (mockup); other statuses are seen under "All sources". */
-type StatusTab = "" | "pending" | "failed";
-
 function Knowledge({
   canEdit,
   canReview,
@@ -58,6 +55,7 @@ function Knowledge({
   const [search, setSearch] = useState("");
   const words = useDebounced(search);
   const typeId = useId();
+  const statusId = useId();
   // A website line, or the files just chosen in the computer's file picker
   const [adding, setAdding] = useState<"url" | File[] | null>(null);
   const [added, setAdded] = useFlash<string>();
@@ -73,14 +71,6 @@ function Knowledge({
     type: type || undefined,
     search: words,
   });
-  const all = useSourceCount(undefined, true);
-  const waiting = useSourceCount("pending", true);
-  const failed = useSourceCount("failed", true);
-  const tabs: { value: StatusTab; label: string; count?: number | null }[] = [
-    { value: "", label: "All sources", count: all.data },
-    { value: "pending", label: "Waiting for approval", count: waiting.data },
-    { value: "failed", label: "Failed", count: failed.data },
-  ];
 
   return (
     <>
@@ -142,44 +132,54 @@ function Knowledge({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Segmented
-          label="Status"
-          value={(tabs.some((tab) => tab.value === status) ? status : "") as StatusTab}
-          options={tabs}
+      {/* One line: search, then the Status and Type dropdowns (Aarti: keep the dropdown) */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <SearchField
+          label="Search sources"
+          value={search}
           onChange={(value) => {
-            setStatus(value);
+            setSearch(value);
             setPage(1);
           }}
+          className="w-64"
         />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <SearchField
-            label="Search sources"
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(1);
-            }}
-            className="w-60"
-          />
-          <label htmlFor={typeId} className="font-semibold">
-            Type
-          </label>
-          <select
-            id={typeId}
-            value={type}
-            onChange={(event) => {
-              setType(event.target.value as KnowledgeSourceType | "");
-              setPage(1);
-            }}
-            className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
-          >
-            <option value="">All</option>
-            <option value="url">Website</option>
-            <option value="file">Document</option>
-            <option value="learned_answer">Learned answer</option>
-          </select>
-        </div>
+        <span className="grow" />
+        <label htmlFor={statusId} className="font-semibold">
+          Status
+        </label>
+        <select
+          id={statusId}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value as KnowledgeSourceStatus | "");
+            setPage(1);
+          }}
+          className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
+        >
+          <option value="">All</option>
+          {(Object.keys(STATUS_INFO) as KnowledgeSourceStatus[]).map((value) => (
+            <option key={value} value={value}>
+              {STATUS_INFO[value].label}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={typeId} className="font-semibold">
+          Type
+        </label>
+        <select
+          id={typeId}
+          value={type}
+          onChange={(event) => {
+            setType(event.target.value as KnowledgeSourceType | "");
+            setPage(1);
+          }}
+          className="min-h-10 rounded-[10px] border border-nx-field bg-white px-3 py-2 dark:border-[#2a4b55] dark:bg-nx-navy"
+        >
+          <option value="">All</option>
+          <option value="url">Website</option>
+          <option value="file">Document</option>
+          <option value="learned_answer">Learned answer</option>
+        </select>
       </div>
 
       {sources.isPending ? <Spinner /> : null}

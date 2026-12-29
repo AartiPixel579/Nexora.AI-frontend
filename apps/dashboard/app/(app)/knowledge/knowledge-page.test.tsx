@@ -521,42 +521,21 @@ describe("Knowledge page", () => {
     ).toEqual({ object_key: "obj-2" });
   });
 
-  it("filters by status", async () => {
+  it("filters by status with the dropdown (every status, failed included)", async () => {
     const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
     const user = userEvent.setup();
     renderWithProviders(<KnowledgePage />);
 
     await screen.findByText("No sources here yet.");
-    const tabs = within(screen.getByRole("group", { name: "Status" }));
-    await user.click(tabs.getByRole("button", { name: /Waiting for approval/ }));
+    const status = screen.getByLabelText("Status");
+    expect(within(status).getByRole("option", { name: "Failed" })).toBeInTheDocument();
+    await user.selectOptions(status, "pending");
 
     await waitFor(() =>
       expect(new URL(listCalls(backend).at(-1)!.url).searchParams.get("status")).toBe("pending"),
     );
-    expect(tabs.getByRole("button", { name: /Waiting for approval/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
-  it("shows the tab counts as in the mockup", async () => {
-    mockFetch({
-      ...sessionAs("owner"),
-      [LIST]: (request) => {
-        const query = new URL(request.url).searchParams;
-        if (query.get("page_size") !== "1") return page([]);
-        const totals: Record<string, number> = { "": 4, pending: 1, failed: 2 };
-        return json({ page: 1, page_size: 1, total: totals[query.get("status") ?? ""], items: [] });
-      },
-    });
-    renderWithProviders(<KnowledgePage />);
-
-    const tabs = within(await screen.findByRole("group", { name: "Status" }));
-    expect(await tabs.findByRole("button", { name: "All sources · 4" })).toBeInTheDocument();
-    expect(
-      await tabs.findByRole("button", { name: "Waiting for approval · 1" }),
-    ).toBeInTheDocument();
-    expect(await tabs.findByRole("button", { name: "Failed · 2" })).toBeInTheDocument();
+    // no tab bar with counts any more (Aarti, 2026-12-29)
+    expect(screen.queryByRole("group", { name: "Status" })).not.toBeInTheDocument();
   });
 
   it("searches sources by name, address or file (backend decision 0038)", async () => {

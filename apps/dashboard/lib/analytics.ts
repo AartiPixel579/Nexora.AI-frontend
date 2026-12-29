@@ -83,13 +83,17 @@ export function formatRate(rate: number | null | undefined): string {
   return `${Math.round(rate * 100)}%`;
 }
 
-/** The browser's time zone ("Asia/Kolkata"), for counting days as the user sees them. */
-export function browserTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
+/**
+ * The browser's UTC offset now ("+05:30", "-04:00"), for counting days as the user sees them.
+ * An offset, not a name like "Asia/Calcutta": the server needs no time zone data for it
+ * (backend 0038 update).
+ */
+export function browserUtcOffset(date: Date = new Date()): string {
+  const minutes = -date.getTimezoneOffset(); // getTimezoneOffset is UTC minus local
+  const sign = minutes < 0 ? "-" : "+";
+  const total = Math.abs(minutes);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${sign}${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
 
 /** Plan name for people: "pro" -> "Pro". */
@@ -118,7 +122,7 @@ export function useSummary(period: Period, enabled = true) {
 
 /** Conversations, messages and unanswered questions per day (backend decision 0038). */
 export function useDaily(period: Period, enabled = true) {
-  const tz = browserTimeZone();
+  const tz = browserUtcOffset();
   return useQuery({
     queryKey: [...ANALYTICS_KEY, "daily", period, tz],
     queryFn: async () =>
