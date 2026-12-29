@@ -11,7 +11,7 @@ import TeamPage from "@/app/(app)/settings/team/page";
 import { QueryTypes } from "./QueryTypes";
 
 const TYPES = "GET /api/core/v1/query-types";
-const USERS = "GET /api/core/v1/users";
+const USERS = "GET /api/core/v1/query-types/specialist-choices";
 const PRIYA = { id: "p1", name: "Priya", available: true, online: true };
 const ARJUN = { id: "a1", name: "Arjun", available: true, online: false };
 const GENERAL = {
@@ -35,25 +35,19 @@ const BILLING = {
   specialists: [PRIYA, ARJUN],
   open_tickets: 2,
 };
-const teammate = (id: string, name: string, role: string) => ({
+/** The backend lists only teammates whose role may answer handed-over chats (0033 update) */
+const choice = (id: string, name: string, role: string, role_name: string) => ({
   id,
   name,
   role,
+  role_name,
   email: `${id}@acme.test`,
-  is_active: true,
-  created_at: "2026-12-08T10:00:00Z",
-  last_login_at: null,
-  available: false,
-  online: false,
 });
 const USER_PAGE = json({
-  page: 1,
-  page_size: 100,
-  total: 3,
   items: [
-    teammate("p1", "Priya", "agent"),
-    teammate("o1", "Asha", "owner"),
-    teammate("k1", "Riya", "knowledge_editor"),
+    choice("p1", "Priya", "agent", "Handoff specialist"),
+    choice("o1", "Asha", "owner", "Owner"),
+    choice("d1", "Dev", "admin", "Admin"),
   ],
 });
 
@@ -80,7 +74,7 @@ describe("Query types", () => {
     expect(within(general).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("adds a type; only owners and Handoff specialists can be chosen", async () => {
+  it("adds a type; anyone whose role may answer handed-over chats can be chosen", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),
       [TYPES]: () => json({ items: [GENERAL] }),
@@ -94,7 +88,8 @@ describe("Query types", () => {
     const form = screen.getByRole("form", { name: "New query type" });
     expect(await within(form).findByLabelText(/Priya/)).toBeInTheDocument();
     expect(within(form).getByLabelText(/Asha/)).toBeInTheDocument();
-    expect(within(form).queryByLabelText(/Riya/)).not.toBeInTheDocument();
+    // an Admin (by default) or any role the owner gave the permission
+    expect(within(form).getByLabelText(/Dev/)).toHaveAccessibleName(/Dev\s*Admin/);
 
     await user.type(within(form).getByLabelText("Name"), " Billing ");
     await user.type(within(form).getByLabelText("What it covers (one line)"), "Refunds");
@@ -209,7 +204,7 @@ describe("Query types", () => {
   it("is not on the Team page while handing over is hidden (decision 0031)", async () => {
     const backend = mockFetch({
       ...sessionAs("owner", ["human_handoff"]),
-      [USERS]: () => json({ page: 1, page_size: 20, total: 0, items: [] }),
+      [USERS]: () => json({ items: [] }),
     });
     renderWithProviders(<TeamPage />);
 

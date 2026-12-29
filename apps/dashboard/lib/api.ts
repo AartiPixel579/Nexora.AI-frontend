@@ -48,6 +48,8 @@ export type CompanyRole = CoreSchemas["CompanyRole"];
 export type PermissionInfo = CoreSchemas["Permission"];
 /** Analytics per day (decision 0038) */
 export type DayCount = CoreSchemas["DayCount"];
+/** Who can be a specialist (decision 0033 update) */
+export type SpecialistChoice = CoreSchemas["SpecialistChoice"];
 
 /** Items per page in the dashboard's lists (the backend allows up to 100). */
 export const PAGE_SIZE = 20;

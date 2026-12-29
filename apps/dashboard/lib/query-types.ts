@@ -7,14 +7,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, type QueryType, type Role, type User } from "./api";
+import { api, type QueryType, type SpecialistChoice } from "./api";
 import { ApiError, errorMessage, unwrap } from "./errors";
 
 export const QUERY_TYPES_KEY = ["query-types"] as const;
 /** At most this many types per company (the backend says the same with a 409) */
 export const MAX_QUERY_TYPES = 20;
-/** Who can be a specialist: owners and Handoff specialists (admins cannot read chats) */
-export const SPECIALIST_ROLES: readonly Role[] = ["owner", "agent"];
+export type { SpecialistChoice };
 
 export type QueryTypeInput = {
   name: string;
@@ -31,18 +30,15 @@ export function useQueryTypes(enabled = true) {
   });
 }
 
-/** Active owners and Handoff specialists, to choose from (the first 100 teammates). */
+/**
+ * Who can be chosen as a specialist: active teammates whose role may answer handed-over
+ * chats (backend 0033 update). The owner decides it per role in Roles and permissions, so
+ * an Admin, or a role the owner made, shows up once it has the permission.
+ */
 export function useSpecialistChoices(enabled = true) {
   return useQuery({
     queryKey: ["team", "specialist-choices"],
-    queryFn: async () => {
-      const page = unwrap(
-        await api.GET("/v1/users", {
-          params: { query: { page: 1, page_size: 100, is_active: true } },
-        }),
-      );
-      return page.items.filter((user: User) => SPECIALIST_ROLES.includes(user.role));
-    },
+    queryFn: async () => unwrap(await api.GET("/v1/query-types/specialist-choices")).items,
     enabled,
   });
 }

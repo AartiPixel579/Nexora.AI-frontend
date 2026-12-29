@@ -1046,6 +1046,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/query-types/specialist-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who can be a specialist (decision 0033 update)
+         * @description Active teammates whose role has the permission handoff.specialist ("Answer handed-over chats"), whatever the role is called, sorted by name. The owner decides it per role in Roles and permissions; by default Owner, Admin and Handoff specialist. Permission query_types.manage.
+         */
+        get: operations["query_types_specialist_choices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/query-types/{id}": {
         parameters: {
             query?: never;
@@ -1584,7 +1604,7 @@ export interface paths {
         };
         /**
          * Conversations, messages and unanswered questions per day (decision 0038)
-         * @description Every day of the period is listed, 0 when nothing happened. Days are counted in the time zone `tz` (IANA name, default UTC). Without from/to: the current month until now. At most 93 days (`400`). Permission analytics.view.
+         * @description Every day of the period is listed, 0 when nothing happened. Days are counted in the time zone `tz`: a UTC offset like "+05:30" (what the dashboard sends; works on servers without time zone data) or an IANA name when the server has the data; default UTC. Without from/to: the current month until now. At most 93 days (`400`). Permission analytics.view.
          */
         get: operations["analytics_daily"];
         put?: never;
@@ -1825,6 +1845,16 @@ export interface components {
             group: string;
             label: string;
             needs: string[];
+        };
+        SpecialistChoice: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["Role"];
+            /** @description The role as shown, e.g. "Admin" or a role the owner made. */
+            role_name: string;
         };
         CompanyRole: {
             /** @description `owner`, `admin`, `knowledge_editor`, `agent`, or the id of a role the owner created. */
@@ -4431,6 +4461,30 @@ export interface operations {
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    query_types_specialist_choices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The teammates to choose from. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SpecialistChoice"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
         };
     };
     query_types_delete: {

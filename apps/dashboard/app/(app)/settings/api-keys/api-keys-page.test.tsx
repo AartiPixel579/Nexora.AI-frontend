@@ -247,6 +247,30 @@ describe("API keys page", () => {
       );
     });
 
+    it("rotates an unused domain-less website key on first domain so the live code appears immediately", async () => {
+      const full = "pk_" + "f".repeat(40);
+      let current = { ...KEY, allowed_domains: [] as string[], last_used_at: null };
+      mockFetch({
+        ...sessionAs("owner"),
+        [LIST]: () => page([current]),
+        "PATCH /api/core/v1/api-keys/k1": () => {
+          current = { ...current, allowed_domains: ["www.acme.com"] };
+          return json(current);
+        },
+        "POST /api/core/v1/api-keys/k1/rotate": () => {
+          current = { ...current, id: "k2" };
+          return json({ api_key: current, key: full });
+        },
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<ApiKeysPage />);
+
+      await user.type(await screen.findByLabelText("Website address"), "www.acme.com");
+      await user.click(screen.getByRole("button", { name: "Add website" }));
+
+      expect(await screen.findByLabelText("Website code")).toHaveTextContent(`data-key="${full}"`);
+    });
+
     it("adds a website to the website key at once", async () => {
       const backend = mockFetch({
         ...sessionAs("owner"),
