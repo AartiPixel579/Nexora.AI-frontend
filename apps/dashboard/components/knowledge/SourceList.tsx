@@ -15,7 +15,7 @@ import type { KnowledgeSource } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/errors";
 import { formatBytes, formatShort } from "@/lib/format";
 import {
-  DOCUMENT_TYPES,
+  DOCUMENT_ACCEPT,
   canHaveNewVersion,
   canRestore,
   checkDocumentFile,
@@ -588,7 +588,7 @@ function NewFileVersion({
         id={inputId}
         ref={input}
         type="file"
-        accept={Object.keys(DOCUMENT_TYPES).join(",")}
+        accept={DOCUMENT_ACCEPT}
         className="hidden"
         onChange={(event) => {
           void upload(event.target.files?.[0]);

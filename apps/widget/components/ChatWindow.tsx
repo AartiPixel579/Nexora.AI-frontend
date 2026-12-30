@@ -22,6 +22,7 @@ import {
   LIVE_EVERY_MS,
   askForPerson,
   conversationStatus,
+  imageLink,
   loadConfig,
   newerMessages,
   saved,
@@ -29,6 +30,7 @@ import {
   startConversation,
   type ChatMessage,
   type Conversation,
+  type MessageImage,
   type Source,
   type WidgetConfig,
 } from "@/lib/chat";
@@ -314,6 +316,12 @@ export function ChatWindow({ publishableKey, embedded = false }: Props) {
             color={primary}
             content={message.content}
             sources={message.sources}
+            images={message.images}
+            loadImage={(sourceId) =>
+              conversation
+                ? imageLink(publishableKey, conversation, sourceId)
+                : Promise.reject(new Error("no conversation"))
+            }
             agent={message.agent?.name}
           />
         ))}
@@ -374,12 +382,16 @@ function Bubble({
   content,
   color,
   sources = [],
+  images = [],
+  loadImage,
   agent,
 }: {
   role: ChatMessage["role"];
   content: string;
   color: string;
   sources?: Source[];
+  images?: MessageImage[];
+  loadImage?: LoadImage;
   agent?: string;
 }) {
   const mine = role === "user";
@@ -401,8 +413,81 @@ function Bubble({
         {/* The chatbot's answers can hold links (0025); the visitor's own text stays plain */}
         {mine ? content : withLinks(content)}
       </p>
+      {!mine && images.length > 0 && loadImage ? (
+        <ul aria-label="Pictures" className="flex max-w-[85%] flex-col gap-2">
+          {images.map((image) => (
+            <li key={image.knowledge_source_id}>
+              <Picture image={image} load={loadImage} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {!mine && sources.length > 0 ? <SourceList sources={sources} /> : null}
     </div>
+  );
+}
+
+type LoadImage = (sourceId: string) => Promise<{ url: string; name: string }>;
+
+/**
+ * A picture from the company's knowledge under an answer (backend decision 0041): the link
+ * is asked for when it is shown (it works for 1 hour; an expired one is asked for again
+ * once). Clicking opens it full size in a new tab.
+ */
+function Picture({ image, load }: { image: MessageImage; load: LoadImage }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    load(image.knowledge_source_id)
+      .then((link) => active && setUrl(link.url))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per picture
+  }, [image.knowledge_source_id]);
+
+  function onBroken() {
+    if (retried) {
+      setFailed(true);
+      return;
+    }
+    setRetried(true);
+    load(image.knowledge_source_id)
+      .then((link) => setUrl(link.url))
+      .catch(() => setFailed(true));
+  }
+
+  if (failed) {
+    return (
+      <p className="px-2 text-xs text-slate-500">{image.name}: the picture could not be loaded.</p>
+    );
+  }
+  if (url === null) {
+    return (
+      <div
+        role="status"
+        aria-label={`Loading ${image.name}`}
+        className="h-40 w-56 animate-pulse rounded-xl bg-slate-100"
+      />
+    );
+  }
+  return (
+    <figure className="flex flex-col gap-1">
+      <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${image.name}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage link */}
+        <img
+          src={url}
+          alt={image.name}
+          onError={onBroken}
+          className="max-h-64 max-w-full rounded-xl border border-slate-200 object-contain"
+        />
+      </a>
+      <figcaption className="px-1 text-xs text-slate-500">{image.name}</figcaption>
+    </figure>
   );
 }
 

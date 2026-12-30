@@ -10,7 +10,9 @@ import type { ReactNode } from "react";
 import {
   ROLE_LABELS,
   sourceLabel,
+  useImageLink,
   type ChatMessage,
+  type MessageImage,
   type MessageSource,
 } from "@/lib/conversations";
 import { formatDate } from "@/lib/format";
@@ -53,6 +55,15 @@ export function MessageThread({ messages, renderUnanswered }: Props) {
             ) : null}
           </p>
           <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+          {(message.images ?? []).length > 0 ? (
+            <ul aria-label="Pictures" className="flex flex-wrap gap-2">
+              {(message.images ?? []).map((image) => (
+                <li key={image.knowledge_source_id}>
+                  <Picture conversationId={message.conversation_id} image={image} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {message.role === "assistant" && !message.unanswered ? (
             <Sources sources={message.sources} />
           ) : null}
@@ -62,6 +73,41 @@ export function MessageThread({ messages, renderUnanswered }: Props) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A picture the assistant showed the visitor (backend decision 0041); click: full size. */
+function Picture({ conversationId, image }: { conversationId: string; image: MessageImage }) {
+  const link = useImageLink(conversationId, image.knowledge_source_id);
+  if (link.isError) {
+    return <p className="text-xs text-nx-muted">{image.name}: the picture could not be loaded.</p>;
+  }
+  if (!link.data) {
+    return (
+      <div
+        role="status"
+        aria-label={`Loading ${image.name}`}
+        className="h-28 w-40 animate-pulse rounded-lg bg-nx-page"
+      />
+    );
+  }
+  return (
+    <figure className="flex flex-col gap-1">
+      <a
+        href={link.data.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Open ${image.name}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage link */}
+        <img
+          src={link.data.url}
+          alt={image.name}
+          className="max-h-48 max-w-64 rounded-lg border border-nx-field object-contain"
+        />
+      </a>
+      <figcaption className="text-xs text-nx-muted">{image.name}</figcaption>
+    </figure>
   );
 }
 
