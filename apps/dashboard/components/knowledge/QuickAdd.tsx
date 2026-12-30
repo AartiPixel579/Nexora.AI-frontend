@@ -15,7 +15,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ApiError, errorMessage } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
-import { DOCUMENT_TYPES, checkDocumentFile, useAddSource } from "@/lib/knowledge";
+import { DOCUMENT_ACCEPT, checkDocumentFile, useAddSource } from "@/lib/knowledge";
 
 import { Button, FormMessage } from "../ui";
 
@@ -61,7 +61,7 @@ export function useFilePicker(onPicked: (files: File[]) => void) {
       multiple
       hidden
       aria-label="Choose documents"
-      accept={Object.keys(DOCUMENT_TYPES).join(",")}
+      accept={DOCUMENT_ACCEPT}
       onChange={(event) => {
         const files = Array.from(event.target.files ?? []);
         event.target.value = ""; // the same file can be chosen again later

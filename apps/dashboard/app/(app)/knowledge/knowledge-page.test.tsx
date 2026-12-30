@@ -195,7 +195,7 @@ describe("Knowledge page", () => {
     expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources/upload-url");
   });
 
-  it("refuses a file that is not a PDF or DOCX before uploading", async () => {
+  it("refuses a file that is not a knowledge type before uploading", async () => {
     const backend = mockFetch({ ...sessionAs("owner"), [LIST]: () => page([]) });
     const user = userEvent.setup({ applyAccept: false });
     renderWithProviders(<KnowledgePage />);
@@ -203,10 +203,12 @@ describe("Knowledge page", () => {
 
     await user.upload(
       screen.getByLabelText("Choose documents"),
-      new File(["x"], "photo.png", { type: "image/png" }),
+      new File(["x"], "notes.txt", { type: "text/plain" }),
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a PDF or Word (DOCX) document.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Choose a PDF, Word, Excel or CSV file, or a picture (PNG, JPG, WebP).",
+    );
     expect(screen.getByRole("button", { name: "Add document" })).toBeDisabled();
     expect(backend.keys()).not.toContain("POST /api/core/v1/knowledge-sources/upload-url");
   });

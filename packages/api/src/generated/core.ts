@@ -37,7 +37,9 @@ export interface paths {
         /**
          * Register a company (creates the tenant and its owner)
          * @description Public. Onboarding: creates the tenant and its first `owner` user, and logs them in.
-         *     Email is unique across the platform.
+         *     Email is unique across the platform. The company name too (decision 0040): compared
+         *     on letters and digits only, any case ("Acme Pvt. Ltd" = "acme pvt ltd"); a taken
+         *     name or one without letters/digits is `400` on `company_name`.
          */
         post: operations["auth_register"];
         delete?: never;
@@ -1312,6 +1314,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/knowledge-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pictures the chatbot answers from
+         * @description Caller: chat-service (decision 0041). The token's tenant's knowledge sources that
+         *     are pictures (PNG, JPEG, WebP) with an active version, not deleted. chat-service
+         *     marks their passages for the answer model, which may then show one to the visitor.
+         */
+        get: operations["internal_knowledge_images_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/knowledge-images/{id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived link to a picture, to show it in the chat
+         * @description Caller: chat-service (decision 0041). The picture of the source's active version, as
+         *     a GET link signed for the browser (KNOWLEDGE_IMAGE_URL_SECONDS, 1 hour). `404` when
+         *     the source is not one of the pictures listed by `/internal/v1/knowledge-images`.
+         */
+        get: operations["internal_knowledge_image_url"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/tickets": {
         parameters: {
             query?: never;
@@ -2411,11 +2457,30 @@ export interface components {
              */
             url?: string;
         };
+        InternalImageList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+        };
+        InternalImageUrl: {
+            /** Format: uri */
+            url: string;
+            name: string;
+            /** @enum {string} */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** Format: date-time */
+            expires_at: string;
+        };
         SourceUploadRequest: {
             file_name: string;
-            /** @enum {string} */
-            content_type: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            /** @description At most 25 MB. The worker also reads at most 500 pages per document. */
+            /**
+             * @description PDF, Word, CSV, Excel and pictures (decision 0041). The file's first bytes must match the type. Tables are read row by row; pictures are described by the AI reader and can be shown to visitors in the chat.
+             * @enum {string}
+             */
+            content_type: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "text/csv" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "image/png" | "image/jpeg" | "image/webp";
+            /** @description At most 25 MB; pictures at most 10 MB. The worker also reads at most 500 pages per document. */
             size_bytes: number;
         };
         NewVersionRequest: {
@@ -4813,6 +4878,53 @@ export interface operations {
                 };
             };
             401: components["responses"]["NotAuthenticated"];
+        };
+    };
+    internal_knowledge_images_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pictures, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalImageList"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+        };
+    };
+    internal_knowledge_image_url: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalImageUrl"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
         };
     };
     internal_tickets_create: {

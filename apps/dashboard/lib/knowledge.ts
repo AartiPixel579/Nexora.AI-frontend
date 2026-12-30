@@ -42,8 +42,49 @@ export const REFRESH_EVERY_MS = 5000;
 export const DOCUMENT_TYPES = {
   "application/pdf": "PDF",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word (DOCX)",
+  // Tables and pictures (backend decision 0041)
+  "text/csv": "CSV",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel (XLSX)",
+  "image/png": "Picture (PNG)",
+  "image/jpeg": "Picture (JPG)",
+  "image/webp": "Picture (WebP)",
 } as const;
 export type DocumentType = keyof typeof DOCUMENT_TYPES;
+
+/** What the file picker offers: the types and their extensions (a .csv often has no type). */
+export const DOCUMENT_ACCEPT = [
+  ...Object.keys(DOCUMENT_TYPES),
+  ".pdf",
+  ".docx",
+  ".csv",
+  ".xlsx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+].join(",");
+
+const BY_EXTENSION: Record<string, DocumentType> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  csv: "text/csv",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+
+export const PICTURE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
+export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
+
+/** The file's type as the backend knows it: its own type, or else from its name (browsers
+ *  give a .csv "" or "application/vnd.ms-excel"). null = not a knowledge file. */
+export function documentType(file: File): DocumentType | null {
+  if (file.type in DOCUMENT_TYPES) return file.type as DocumentType;
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return BY_EXTENSION[extension] ?? null;
+}
 
 export function isMoving(source: KnowledgeSource): boolean {
   return MOVING_STATUSES.includes(source.status);
@@ -127,9 +168,12 @@ export function useSourceCount(status: KnowledgeSourceStatus | undefined, enable
 
 /** A message for the user if the file cannot be a knowledge document, otherwise null. */
 export function checkDocumentFile(file: File): string | null {
-  if (!(file.type in DOCUMENT_TYPES)) return "Choose a PDF or Word (DOCX) document.";
+  const type = documentType(file);
+  if (type === null) return "Choose a PDF, Word, Excel or CSV file, or a picture (PNG, JPG, WebP).";
   if (file.size === 0) return "This file is empty.";
-  return null; // the size limit is checked by the backend (its message is shown)
+  if (PICTURE_TYPES.includes(type) && file.size > MAX_PICTURE_BYTES)
+    return "Pictures can be at most 10 MB.";
+  return null; // the other size limits are checked by the backend (its message is shown)
 }
 
 /** Upload a document to file storage; returns the object_key for the backend. */
@@ -137,16 +181,13 @@ export async function uploadDocument(file: File): Promise<string> {
   const problem = checkDocumentFile(file);
   if (problem) throw new ApiError(400, "validation_error", problem);
 
+  const contentType = documentType(file) as DocumentType;
   const link = unwrap(
     await api.POST("/v1/knowledge-sources/upload-url", {
-      body: {
-        file_name: file.name,
-        content_type: file.type as DocumentType,
-        size_bytes: file.size,
-      },
+      body: { file_name: file.name, content_type: contentType, size_bytes: file.size },
     }),
   );
-  await putToStorage(link.upload_url, file);
+  await putToStorage(link.upload_url, file, contentType);
   return link.object_key;
 }
 

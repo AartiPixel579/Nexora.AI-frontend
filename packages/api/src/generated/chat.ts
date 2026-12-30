@@ -79,6 +79,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/conversations/{id}/images/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A short-lived link to a picture shown in this conversation
+         * @description Decision 0041. Only for a picture listed in the `images` of an answer in this
+         *     conversation (`404` otherwise, also for the company's other pictures). The same
+         *     readers as the messages: widget (publishable key + conversation token), secret key,
+         *     dashboard roles owner and agent (and a handed-over chat with `handoff.view`).
+         *     `503` when the picture cannot be loaded right now.
+         */
+        get: operations["chat_conversation_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat/conversations/{id}/messages": {
         parameters: {
             query?: never;
@@ -392,6 +420,24 @@ export interface components {
             /** Format: uuid */
             knowledge_source_id: string;
         };
+        MessageImage: {
+            /** Format: uuid */
+            knowledge_source_id: string;
+            /** @description The source's name in the Knowledge page (e.g. "Lunch menu"). */
+            name: string;
+        };
+        ImageUrl: {
+            /**
+             * Format: uri
+             * @description A GET link to the picture, valid for 1 hour. Show it in an <img>.
+             */
+            url: string;
+            name: string;
+            /** @enum {string} */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** Format: date-time */
+            expires_at: string;
+        };
         Message: {
             /** Format: uuid */
             id: string;
@@ -414,6 +460,13 @@ export interface components {
              *     User, agent and system messages: always empty.
              */
             sources: components["schemas"]["Source"][];
+            /**
+             * @description Pictures shown with an assistant answer (decision 0041), for every reader (not
+             *     tied to `show_sources`): the visitor asked to see one, or it was the best match.
+             *     Get each picture's link with GET /v1/chat/conversations/{id}/images/{source_id}.
+             *     Other messages: always empty.
+             */
+            images: components["schemas"]["MessageImage"][];
             /** @description Only for agent messages. */
             agent: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
@@ -755,6 +808,34 @@ export interface operations {
             401: components["responses"]["NotAuthenticated"];
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    chat_conversation_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The resource's UUID. */
+                id: components["parameters"]["Id"];
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUrl"];
+                };
+            };
+            401: components["responses"]["NotAuthenticated"];
+            403: components["responses"]["PermissionDenied"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     chat_messages_list: {

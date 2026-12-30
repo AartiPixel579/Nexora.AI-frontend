@@ -25,6 +25,7 @@ export type Conversation = ChatSchemas["Conversation"];
 export type ConversationStatus = ChatSchemas["ConversationStatus"];
 export type ChatMessage = ChatSchemas["Message"];
 export type MessageSource = ChatSchemas["Source"];
+export type MessageImage = ChatSchemas["MessageImage"];
 export type Channel = Conversation["channel"];
 
 /** Messages per page when one conversation is open (the backend allows up to 100). */
@@ -135,6 +136,21 @@ export function useMessages(id: string | null, page: number) {
       ),
     enabled: id !== null,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** A short-lived link (1 hour) to a picture shown with an answer (backend decision 0041). */
+export function useImageLink(conversationId: string, sourceId: string) {
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, "image", conversationId, sourceId],
+    queryFn: async () =>
+      unwrap(
+        await chatApi.GET("/v1/chat/conversations/{id}/images/{source_id}", {
+          params: { path: { id: conversationId, source_id: sourceId } },
+        }),
+      ),
+    staleTime: 50 * 60 * 1000, // asked again before the link stops working
+    retry: false,
   });
 }
 

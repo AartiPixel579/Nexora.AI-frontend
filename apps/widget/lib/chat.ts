@@ -35,11 +35,16 @@ export type Source = {
   knowledge_source_id: string;
 };
 
+/** A picture shown with an answer (backend decision 0041); its link comes from imageLink(). */
+export type MessageImage = { knowledge_source_id: string; name: string };
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant" | "agent" | "system";
   content: string;
   sources: Source[];
+  /** Pictures under an answer; missing from older servers */
+  images?: MessageImage[];
   /** From the server; missing on the visitor's message while it is being sent */
   created_at?: string;
   /** The specialist, on their replies (role "agent") */
@@ -128,6 +133,20 @@ export async function newerMessages(
     }),
   );
   return body.items;
+}
+
+/** A short-lived link (1 hour) to a picture this conversation was shown (decision 0041). */
+export async function imageLink(
+  key: string,
+  conversation: Conversation,
+  sourceId: string,
+): Promise<{ url: string; name: string }> {
+  return read<{ url: string; name: string }>(
+    await fetch(
+      `/api/chat/v1/chat/conversations/${conversation.id}/images/${encodeURIComponent(sourceId)}`,
+      { headers: headers(key, conversation) },
+    ),
+  );
 }
 
 /** Is a person still in the chat? ("handed_off"; "active" once they left) */

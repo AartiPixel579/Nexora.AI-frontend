@@ -245,6 +245,48 @@ describe("Conversations page", () => {
     expect(within(answer).queryByRole("link")).toBeNull();
   });
 
+  it("shows the pictures an answer showed the visitor (backend decision 0041)", async () => {
+    const menu = "44444444-4444-4444-8444-444444444444";
+    mockFetch({
+      ...sessionAs("owner"),
+      [LIST]: () => page([conversation()]),
+      [ONE()]: () => json(conversation()),
+      [MESSAGES()]: () =>
+        page([
+          message({
+            role: "assistant",
+            content: "Here is our menu.",
+            images: [
+              { knowledge_source_id: menu, name: "Lunch menu" },
+              { knowledge_source_id: "s9", name: "Old map" },
+            ],
+          }),
+        ]),
+      [`GET ${BASE}/c1/images/${menu}`]: () =>
+        json({
+          url: "https://storage.example.com/menu.png?sig=1",
+          name: "Lunch menu",
+          content_type: "image/png",
+          expires_at: "2026-12-29T11:00:00Z",
+        }),
+      [`GET ${BASE}/c1/images/s9`]: () => apiError(404, "not_found"),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ConversationsPage />);
+    await user.click(await screen.findByRole("button", { name: /Conversation of/ }));
+
+    const pictures = await screen.findByRole("list", { name: "Pictures" });
+    const image = await within(pictures).findByRole("img", { name: "Lunch menu" });
+    expect(image).toHaveAttribute("src", "https://storage.example.com/menu.png?sig=1");
+    expect(within(pictures).getByRole("link", { name: "Open Lunch menu" })).toHaveAttribute(
+      "target",
+      "_blank",
+    );
+    expect(
+      await within(pictures).findByText("Old map: the picture could not be loaded."),
+    ).toBeInTheDocument();
+  });
+
   it("shows how many answers were unanswered, and lets the owner write one (0037)", async () => {
     const backend = mockFetch({
       ...sessionAs("owner"),

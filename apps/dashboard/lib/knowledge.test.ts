@@ -6,6 +6,7 @@ import type { KnowledgeSource } from "./api";
 import {
   canHaveNewVersion,
   checkDocumentFile,
+  documentType,
   isMoving,
   pageProgress,
   pagesText,
@@ -14,6 +15,7 @@ import {
 
 const PDF = "application/pdf";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const UPLOAD = "http://localhost:8333/nexora-local/tenants/t1/sources/doc-1.pdf";
 
 function file(name: string, type: string, size = 100) {
@@ -28,8 +30,27 @@ describe("checkDocumentFile", () => {
   });
 
   it("refuses other types and empty files", () => {
-    expect(checkDocumentFile(file("a.txt", "text/plain"))).toMatch(/PDF or Word/);
+    expect(checkDocumentFile(file("a.txt", "text/plain"))).toMatch(/PDF, Word, Excel or CSV/);
+    expect(checkDocumentFile(file("a.gif", "image/gif"))).toMatch(/PDF, Word, Excel or CSV/);
     expect(checkDocumentFile(file("a.pdf", PDF, 0))).toMatch(/empty/);
+  });
+
+  it("accepts tables and pictures (decision 0041), pictures up to 10 MB", () => {
+    expect(checkDocumentFile(file("a.xlsx", XLSX))).toBeNull();
+    expect(checkDocumentFile(file("a.csv", "text/csv"))).toBeNull();
+    expect(checkDocumentFile(file("menu.png", "image/png"))).toBeNull();
+    expect(checkDocumentFile(file("shop.jpg", "image/jpeg"))).toBeNull();
+    expect(checkDocumentFile(file("big.png", "image/png", 11 * 1024 * 1024))).toMatch(/10 MB/);
+    expect(checkDocumentFile(file("big.xlsx", XLSX, 11 * 1024 * 1024))).toBeNull();
+  });
+});
+
+describe("documentType", () => {
+  it("knows a CSV by its name when the browser gives another type", () => {
+    expect(documentType(file("prices.csv", ""))).toBe("text/csv");
+    expect(documentType(file("prices.CSV", "application/vnd.ms-excel"))).toBe("text/csv");
+    expect(documentType(file("Shop.JPEG", ""))).toBe("image/jpeg");
+    expect(documentType(file("notes.txt", "text/plain"))).toBeNull();
   });
 });
 
@@ -49,9 +70,24 @@ describe("uploadDocument", () => {
     expect(put.headers.get("authorization")).toBeNull();
   });
 
+  it("sends a Windows CSV as text/csv, to the backend and to storage", async () => {
+    const backend = mockFetch({
+      "POST /api/core/v1/knowledge-sources/upload-url": () =>
+        json({ upload_url: `${UPLOAD}?X-Amz-Signature=abc`, object_key: "k2", expires_in: 900 }),
+      [`PUT ${UPLOAD}`]: () => new Response(null, { status: 200 }),
+    });
+
+    await uploadDocument(file("prices.csv", "application/vnd.ms-excel", 10));
+
+    const [ask] = backend.calls("POST /api/core/v1/knowledge-sources/upload-url");
+    expect((await ask.json()).content_type).toBe("text/csv");
+    const [put] = backend.calls("PUT /nexora-local/tenants/t1/sources/doc-1.pdf");
+    expect(put.headers.get("content-type")).toBe("text/csv");
+  });
+
   it("does not call the backend for a wrong file type", async () => {
     const backend = mockFetch({});
-    await expect(uploadDocument(file("a.png", "image/png"))).rejects.toThrow(/PDF or Word/);
+    await expect(uploadDocument(file("a.gif", "image/gif"))).rejects.toThrow(/PDF, Word/);
     expect(backend.fetch).not.toHaveBeenCalled();
   });
 });
